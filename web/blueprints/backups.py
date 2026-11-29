@@ -86,6 +86,8 @@ def create_backup():
         # Record state so logout's auto-backup check doesn't see this
         # freshly backed-up data as "changed" and run a redundant pass
         backup.record_backup_state(db)
+        # Retention rides on a new backup, here as in the automatic path.
+        _apply_retention(db)
         return jsonify({
             'status': 'ok', 
             'filename': result['filename'],
@@ -127,10 +129,10 @@ def save_settings():
             except Exception as e:
                 return jsonify({'status': 'error', 'message': f'Cannot create folder: {e}'}), 400
     
-    # Run cleanup if retention changed
-    if retention != 'forever':
-        custom_loc = db.get_setting('backup_location', '')
-        backup.cleanup_old_backups(retention, custom_loc if custom_loc else None)
+    # Saving a setting deletes nothing (November 29, 2026). This used to run
+    # the cleanup straight away, which made the retention dropdown
+    # destructive: one slip onto "1 Month" removed every older chain on the
+    # spot. The new setting takes effect when the next backup is made.
     
     return jsonify({'status': 'ok'})
 
@@ -164,22 +166,33 @@ def restore_backup(restore_point_id):
         return jsonify({'status': 'error', 'message': str(e)}), 500
 
 
-def check_auto_backup(app):
+def _apply_retention(db):
+    """Delete backups older than the retention setting. Call this only
+    straight after a new backup has been made.
+
+    Old backups are removed when a new one replaces them, never on their
+    own: not at logout, not when the setting is saved. A cleanup that fails
+    does not undo or fail the backup that was just taken.
     """
-    Check if auto-backup is due and create one if needed.
-    Also runs retention cleanup.
-    Called from logout route AFTER db.checkpoint().
-    """
-    db = app.get_db()
-    
-    # Run retention cleanup (regardless of whether a backup is created)
     try:
         retention = db.get_setting('backup_retention', '6_months')
         if retention != 'forever':
             custom_loc = db.get_setting('backup_location', '')
             backup.cleanup_old_backups(retention, custom_loc if custom_loc else None)
     except Exception:
-        pass  # Silently fail for cleanup
+        pass  # The backup stands; the old ones stay until the next one.
+
+
+def check_auto_backup(app):
+    """
+    Check if auto-backup is due and create one if needed.
+    Called from logout route AFTER db.checkpoint().
+
+    Retention cleanup is NOT run here (November 29, 2026). It used to run at
+    every logout whether or not a backup was made; now it runs only after a
+    new backup, inside check_and_run_auto_backup and after Backup Now.
+    """
+    db = app.get_db()
     
     # Run auto-backup check
     try:

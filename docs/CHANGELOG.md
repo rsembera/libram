@@ -4,6 +4,16 @@ All notable changes to Libram, organized by date.
 
 ---
 
+## November 29, 2026 — Old backups are removed only after a new backup
+
+- **Saving the backup settings no longer deletes anything.** Choosing a shorter retention used to remove older backups the moment the setting was saved, so one slip onto "1 Month" cost every older chain on the spot. The new setting now takes effect when the next backup is made.
+- **Logging out no longer deletes anything by itself.** The retention cleanup used to run at every logout and shutdown, whether or not a backup was made. It now runs only straight after a new backup.
+- **Backup Now applies the retention setting.** It did not before; a library set to "Manual Only" now has its old backups cleaned up when a manual backup is made.
+- A cleanup that fails does not fail the backup that was just taken.
+- Found while checking Daybook, Hermanubis, MailRepo and Libram against a retention bug in EdgeCase; all of them now follow the same rule. `test_retention_after_backup.py` (12 tests).
+
+---
+
 ## November 12, 2026 — Code Review Fixes
 
 ### Backup and Restore

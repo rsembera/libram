@@ -145,7 +145,9 @@ Triggered on logout and app shutdown (not login):
 2. For daily/weekly, compare calendar dates (not hours elapsed)
 3. Compare the database file's SHA-256 against the hash recorded at the last backup (`data/.backup_state.json`) — skip if unchanged
 4. Checkpoint WAL, then zip a consistent snapshot of the database (SQLite backup API) plus covers and uploaded backgrounds
-5. Run retention cleanup (1 month / 6 months / 1 year / forever)
+5. If a backup was made, run retention cleanup (1 month / 6 months / 1 year / forever)
+
+Retention cleanup runs only straight after a new backup: here, and after Backup Now. It does not run at a logout that made no backup, and it does not run when the backup settings are saved, so changing the retention setting deletes nothing until the next backup. The newest chain is always kept, whatever its age.
 
 Restore rebuilds the chosen point in a staging folder (full backup, then each incremental in order, applying an incremental's deletions before extracting its files), then swaps the database, covers, and backgrounds into place. `backups/manifest.json` records the chains; a copy is kept beside backups stored in a custom location, and the manifest is rebuilt from the zip files if it is ever missing.
 

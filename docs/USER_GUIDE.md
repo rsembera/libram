@@ -158,6 +158,8 @@ Enable automatic backups with your preferred frequency and retention period:
 
 Backups are created on logout and app shutdown. If the database hasn't changed since the last backup, it's skipped.
 
+Backups older than the retention period are removed when a new backup is made, automatic or manual. Changing the retention setting deletes nothing by itself. The most recent set of backups is always kept, whatever its age.
+
 ### Restore
 
 To restore from a backup, click the restore icon next to any backup file. This replaces your current data with the backup — use with caution. Libram saves a safety backup of the current state first, and that safety backup appears in the list too.
