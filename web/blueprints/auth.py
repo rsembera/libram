@@ -132,7 +132,7 @@ def change_password():
 def check_session():
     """Check session validity and timeout."""
     # Skip for static files, login, setup, logout, and session status API
-    if request.endpoint in (None, 'static', 'auth.login', 'auth.setup', 'auth.logout', 'session_status'):
+    if request.endpoint in (None, 'static', 'auth.login', 'auth.setup', 'auth.logout', 'session_status', 'root_icon'):
         return
     
     # Check if logged in

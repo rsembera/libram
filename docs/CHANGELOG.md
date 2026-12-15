@@ -14,6 +14,19 @@ All notable changes to Libram, organized by date.
 
 ---
 
+## December 15, 2026 — Favicons
+
+### Fixes
+- Favicons now appear on iPhone and on the login page. Three things were wrong: `base.html` linked `favicon-32.png` / `favicon-16.png` but the files are `favicon-32x32.png` / `favicon-16x16.png`; the login and setup pages had no icon links at all; and the root paths browsers request by themselves (`/favicon.ico`, `/apple-touch-icon.png`) were redirected to the login page
+- The Home Screen icon has a solid background (iOS fills transparent areas with black)
+
+### Implementation
+- Icon links live in `templates/_favicons.html`, included by `base.html`, `login.html` and `setup.html`
+- `root_icon` route serves `/favicon.ico`, `/apple-touch-icon.png` and `/apple-touch-icon-precomposed.png` without a login
+- New `static/site.webmanifest` with regular and maskable icons, for Add to Home Screen on Android
+
+---
+
 ## November 12, 2026 — Code Review Fixes
 
 ### Backup and Restore

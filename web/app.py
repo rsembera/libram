@@ -10,7 +10,7 @@ import secrets
 import time
 from datetime import datetime
 from pathlib import Path
-from flask import Flask, g, session, jsonify
+from flask import Flask, g, request, session, jsonify, send_from_directory
 from flask.sessions import SecureCookieSessionInterface
 
 from core.database import Database
@@ -186,6 +186,17 @@ def create_app() -> Flask:
     # (left behind when a cover is uploaded but the form is abandoned)
     from web.blueprints.covers import cleanup_orphaned_covers
     cleanup_orphaned_covers(app.config['DATABASE_PATH'])
+    
+    # Icons at the site root. Browsers ask for these paths on their own,
+    # whatever the page's <link> tags say (iOS in particular, for bookmarks
+    # and Add to Home Screen), and they ask without the session cookie, so
+    # the login check lets this endpoint through (see auth.check_session).
+    @app.route('/favicon.ico')
+    @app.route('/apple-touch-icon.png')
+    @app.route('/apple-touch-icon-precomposed.png')
+    def root_icon():
+        name = 'favicon.ico' if request.path == '/favicon.ico' else 'apple-touch-icon.png'
+        return send_from_directory(Path(app.static_folder) / 'img', name, max_age=86400)
     
     # Keep-alive for the timeout system: "Stay Logged In", and typing or
     # clicking on a page that makes no requests of its own (e.g. writing
