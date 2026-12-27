@@ -4,6 +4,23 @@ All notable changes to Libram, organized by date.
 
 ---
 
+## December 27, 2026 — A manifest found in a backup folder is checked before it is used
+
+### Security
+- **An altered manifest in the backup folder could get files elsewhere on the computer deleted.** When Libram's own manifest is missing (a new machine, a lost file), opening the Backups page adopts the copy mirrored into the backup folder. That copy used to be taken whole, with each entry's folder and file name exactly as written, and the retention cleanup later deletes whatever old entries point at. Anyone able to write to the backup folder (a cloud account, for instance) could plant an entry pointing at any file. It needed three things together: write access to that folder, Libram's own manifest being empty at the time, and a retention setting other than "Keep Forever".
+- An adopted entry must now name a Libram backup, by name alone, that is really in one of the folders searched. It is recorded as living in that folder, whatever folder the mirrored copy claimed, and nothing else in it is carried over unchecked.
+- The retention cleanup refuses to delete any file that is not named like a Libram backup, whatever the manifest says.
+
+### Behaviour change
+- After a manifest is recovered, backups that sit in a folder Libram is not currently using (an earlier custom location) are no longer listed. Point Libram at that folder to recover them.
+
+### Implementation
+- `_adoptable_entry()` and `_is_backup_name()` in `core/backup.py`; `recover_manifest()` builds a fresh manifest from checked entries and falls back to scanning the zip files if the mirror lists nothing usable.
+- New `test_manifest_adoption.py` (14 tests, temp folders only). Twelve fail against the previous code, including one that reproduces the deletion.
+- Found by comparing the backup code of EdgeCase, MailRepo, Hermanubis, Daybook and Libram after a related fault turned up in EdgeCase.
+
+---
+
 ## November 29, 2026 — Old backups are removed only after a new backup
 
 - **Saving the backup settings no longer deletes anything.** Choosing a shorter retention used to remove older backups the moment the setting was saved, so one slip onto "1 Month" cost every older chain on the spot. The new setting now takes effect when the next backup is made.

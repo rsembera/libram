@@ -141,7 +141,9 @@ if current_hash == last_hash:  # Then check hash
 - The database and secret key are swapped in with copy-to-temp + `os.replace`, never unlink-then-copy.
 - `manifest.json` is written atomically and mirrored into any custom backup folder. `recover_manifest()` adopts that mirror, or rebuilds the chains from the zip filenames, when the local manifest is missing. After a recovery the next backup is always a full one.
 
-**Tests:** `test_backup_restore.py` (runs entirely in temp folders).
+- A manifest adopted from a backup folder is not trusted: `_adoptable_entry()` keeps only entries that name a Libram backup, by bare file name, present in a folder that was searched, and records it there. The retention cleanup deletes only files named like Libram backups. Anyone who can write to the backup folder can write its `manifest.json`.
+
+**Tests:** `test_backup_restore.py` (runs entirely in temp folders); `test_manifest_adoption.py` and `test_retention_after_backup.py` (pytest).
 
 ---
 

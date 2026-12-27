@@ -213,6 +213,57 @@ def save_manifest(manifest):
             pass  # Mirror is best-effort
 
 
+_ENTRY_TYPES = ('full', 'incremental', 'pre_restore')
+
+
+def _is_backup_name(name):
+    """True for a bare Libram backup file name: no folder, nothing else."""
+    return isinstance(name, str) and bool(_BACKUP_NAME_RE.match(name))
+
+
+def _adoptable_entry(entry, dirs):
+    """A clean copy of a manifest entry read from a backup folder, or None.
+
+    A mirrored manifest is only as trustworthy as everyone who can write to
+    the folder it sits in. Until December 27, 2026 it was adopted whole,
+    folder and file name included, and the retention cleanup later deleted
+    whatever its old entries pointed at: an altered manifest could have a
+    file anywhere on the machine removed. An entry is now kept only if it
+    names a Libram backup, by name alone, that is really in one of the
+    folders searched; it is recorded as living there, whatever folder the
+    mirror claimed. Nothing else in the entry is carried over unchecked.
+    """
+    if not isinstance(entry, dict):
+        return None
+    filename = entry.get('filename')
+    if not _is_backup_name(filename):
+        return None
+    if entry.get('type') not in _ENTRY_TYPES:
+        return None
+    chain_id = entry.get('chain_id')
+    created_at = entry.get('created_at')
+    if not isinstance(chain_id, str) or not chain_id or not isinstance(created_at, str):
+        return None
+    try:
+        datetime.fromisoformat(created_at)
+    except ValueError:
+        return None
+    for candidate in dirs:
+        zip_path = candidate / filename
+        if zip_path.is_file():
+            file_count = entry.get('file_count')
+            return {
+                'filename': filename,
+                'type': entry['type'],
+                'chain_id': chain_id,
+                'created_at': created_at,
+                'file_count': file_count if isinstance(file_count, int) else 0,
+                'backup_size': zip_path.stat().st_size,
+                'backup_dir': str(candidate),
+            }
+    return None
+
+
 def recover_manifest(search_dirs=()):
     """
     Rebuild the manifest when it is missing or empty but backup zips exist.
@@ -249,19 +300,20 @@ def recover_manifest(search_dirs=()):
             continue
         if not isinstance(data, dict) or not isinstance(data.get('backups'), list) or not data['backups']:
             continue
-        # Point each entry at wherever its zip actually is on this machine
-        for entry in data['backups']:
-            recorded = Path(entry.get('backup_dir') or BACKUPS_DIR) / entry['filename']
-            if not recorded.exists():
-                for candidate in dirs:
-                    if (candidate / entry['filename']).exists():
-                        entry['backup_dir'] = str(candidate)
-                        break
-        for key, default in _empty_manifest().items():
-            data.setdefault(key, default)
-        data['last_full_hashes'] = {}  # Unknown local state: next backup is a full one
-        save_manifest(data)
-        return len(data['backups'])
+        # Keep only entries that name a real Libram backup in a folder we
+        # searched, recorded where it actually is (see _adoptable_entry).
+        adopted = [clean for clean in (_adoptable_entry(e, dirs) for e in data['backups'])
+                   if clean is not None]
+        if not adopted:
+            continue  # Nothing usable listed: look at the zip files instead
+        recovered = _empty_manifest()
+        recovered['backups'] = adopted
+        current = data.get('current_chain_id')
+        if isinstance(current, str) and any(e['chain_id'] == current for e in adopted):
+            recovered['current_chain_id'] = current
+        recovered['last_full_hashes'] = {}  # Unknown local state: next backup is a full one
+        save_manifest(recovered)
+        return len(adopted)
     
     # 2. No manifest anywhere: reconstruct from the zip files themselves
     found = []
@@ -940,14 +992,14 @@ def cleanup_old_backups(retention, custom_location=None):
         
         for incr in chain['incrementals']:
             incr_path = Path(incr.get('backup_dir', backup_dir)) / incr['filename']
-            if incr_path.exists():
+            if _is_backup_name(incr['filename']) and incr_path.exists():
                 incr_path.unlink()
             if incr in manifest['backups']:
                 manifest['backups'].remove(incr)
         
         if chain['full']:
             full_path = Path(chain['full'].get('backup_dir', backup_dir)) / chain['full']['filename']
-            if full_path.exists():
+            if _is_backup_name(chain['full']['filename']) and full_path.exists():
                 full_path.unlink()
             if chain['full'] in manifest['backups']:
                 manifest['backups'].remove(chain['full'])
@@ -957,7 +1009,7 @@ def cleanup_old_backups(retention, custom_location=None):
     for backup in safety_backups:
         if backup['created_at'] < cutoff_date:
             backup_path = Path(backup.get('backup_dir', backup_dir)) / backup['filename']
-            if backup_path.exists():
+            if _is_backup_name(backup['filename']) and backup_path.exists():
                 backup_path.unlink()
             if backup in manifest['backups']:
                 manifest['backups'].remove(backup)
