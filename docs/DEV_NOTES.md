@@ -143,7 +143,7 @@ if current_hash == last_hash:  # Then check hash
 
 - A manifest adopted from a backup folder is not trusted: `_adoptable_entry()` keeps only entries that name a Libram backup, by bare file name, present in a folder that was searched, and records it there. The retention cleanup deletes only files named like Libram backups. Anyone who can write to the backup folder can write its `manifest.json`.
 
-**Tests:** `test_backup_restore.py` (runs entirely in temp folders); `test_manifest_adoption.py` and `test_retention_after_backup.py` (pytest).
+**Tests:** `test_backup_restore.py` (runs entirely in temp folders); `test_manifest_adoption.py` and `test_retention_after_backup.py`. All are plain scripts (`./venv/bin/python <file>`), so they run anywhere the app does, with no pytest needed.
 
 ---
 
