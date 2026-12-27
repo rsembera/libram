@@ -18,7 +18,11 @@ from core.backup import cleanup_old_backups, save_manifest, load_manifest, MANIF
 
 
 def create_mock_backup(backup_dir: Path, filename: str) -> Path:
-    """Create a mock backup zip file."""
+    """Create a mock backup zip file.
+
+    Use real-looking names (libram_<kind>_<YYYY-MM-DD_HHMMSS>.zip): cleanup
+    refuses to delete any file that is not named like a Libram backup.
+    """
     import zipfile
     backup_path = backup_dir / filename
     with zipfile.ZipFile(backup_path, 'w') as zf:
@@ -42,18 +46,18 @@ def test_cleanup():
         recent_date = (now - timedelta(days=5)).isoformat()  # 5 days ago
         
         # Create mock backup files
-        old_full = create_mock_backup(backup_dir, 'libram_full_old.zip')
-        old_incr = create_mock_backup(backup_dir, 'libram_incr_old.zip')
-        new_full = create_mock_backup(backup_dir, 'libram_full_new.zip')
-        new_incr = create_mock_backup(backup_dir, 'libram_incr_new.zip')
-        old_safety = create_mock_backup(backup_dir, 'libram_pre_restore_old.zip')
+        old_full = create_mock_backup(backup_dir, 'libram_full_2026-01-01_090000.zip')
+        old_incr = create_mock_backup(backup_dir, 'libram_incr_2026-01-02_090000.zip')
+        new_full = create_mock_backup(backup_dir, 'libram_full_2026-02-01_090000.zip')
+        new_incr = create_mock_backup(backup_dir, 'libram_incr_2026-02-02_090000.zip')
+        old_safety = create_mock_backup(backup_dir, 'libram_pre_restore_2026-01-03_090000.zip')
         
         # Create manifest with old and new chains
         manifest = {
             'backups': [
                 # Old chain (should be deleted with 1_month retention)
                 {
-                    'filename': 'libram_full_old.zip',
+                    'filename': 'libram_full_2026-01-01_090000.zip',
                     'type': 'full',
                     'chain_id': 'old_chain',
                     'created_at': old_date,
@@ -62,7 +66,7 @@ def test_cleanup():
                     'backup_dir': str(backup_dir)
                 },
                 {
-                    'filename': 'libram_incr_old.zip',
+                    'filename': 'libram_incr_2026-01-02_090000.zip',
                     'type': 'incremental',
                     'chain_id': 'old_chain',
                     'created_at': old_date,
@@ -72,7 +76,7 @@ def test_cleanup():
                 },
                 # New chain (should be kept)
                 {
-                    'filename': 'libram_full_new.zip',
+                    'filename': 'libram_full_2026-02-01_090000.zip',
                     'type': 'full',
                     'chain_id': 'new_chain',
                     'created_at': recent_date,
@@ -81,7 +85,7 @@ def test_cleanup():
                     'backup_dir': str(backup_dir)
                 },
                 {
-                    'filename': 'libram_incr_new.zip',
+                    'filename': 'libram_incr_2026-02-02_090000.zip',
                     'type': 'incremental',
                     'chain_id': 'new_chain',
                     'created_at': recent_date,
@@ -91,7 +95,7 @@ def test_cleanup():
                 },
                 # Old safety backup (should be deleted)
                 {
-                    'filename': 'libram_pre_restore_old.zip',
+                    'filename': 'libram_pre_restore_2026-01-03_090000.zip',
                     'type': 'pre_restore',
                     'chain_id': 'pre_restore',
                     'created_at': old_date,
@@ -174,12 +178,12 @@ def test_keep_last_chain():
         
         # Create a single old chain
         old_date = (datetime.now() - timedelta(days=400)).isoformat()  # Over a year old
-        old_full = create_mock_backup(backup_dir, 'libram_full_ancient.zip')
+        old_full = create_mock_backup(backup_dir, 'libram_full_2025-01-01_090000.zip')
         
         manifest = {
             'backups': [
                 {
-                    'filename': 'libram_full_ancient.zip',
+                    'filename': 'libram_full_2025-01-01_090000.zip',
                     'type': 'full',
                     'chain_id': 'only_chain',
                     'created_at': old_date,
