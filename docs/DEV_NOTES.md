@@ -142,6 +142,7 @@ if current_hash == last_hash:  # Then check hash
 - `manifest.json` is written atomically and mirrored into any custom backup folder. `recover_manifest()` adopts that mirror, or rebuilds the chains from the zip filenames, when the local manifest is missing. After a recovery the next backup is always a full one.
 
 - A manifest adopted from a backup folder is not trusted: `_adoptable_entry()` keeps only entries that name a Libram backup, by bare file name, present in a folder that was searched, and records it there. The retention cleanup deletes only files named like Libram backups. Anyone who can write to the backup folder can write its `manifest.json`.
+- **Shared backup rules.** This backup system is one of five siblings (EdgeCase, MailRepo, Hermanubis, Libram, Daybook) that were copied from one another and have since diverged. The rules all five must obey are kept in one place, in the EdgeCase repo: `../edgecase/docs/Backup_Rules.md` (https://github.com/rsembera/edgecase/blob/main/docs/Backup_Rules.md). Before closing any change to backup, restore or pruning code, check it against those rules, and check the same spot in the other four apps.
 
 **Tests:** `test_backup_restore.py` (runs entirely in temp folders); `test_manifest_adoption.py` and `test_retention_after_backup.py`. All are plain scripts (`./venv/bin/python <file>`), so they run anywhere the app does, with no pytest needed.
 

@@ -18,6 +18,7 @@ All notable changes to Libram, organized by date.
 - `_adoptable_entry()` and `_is_backup_name()` in `core/backup.py`; `recover_manifest()` builds a fresh manifest from checked entries and falls back to scanning the zip files if the mirror lists nothing usable.
 - New `test_manifest_adoption.py` (14 tests, temp folders only). Twelve fail against the previous code, including one that reproduces the deletion.
 - Found by comparing the backup code of EdgeCase, MailRepo, Hermanubis, Daybook and Libram after a related fault turned up in EdgeCase.
+- The rules all five apps' backup systems must obey are kept in the EdgeCase repo, `../edgecase/docs/Backup_Rules.md`; `docs/DEV_NOTES.md` and the top of `core/backup.py` point to it.
 
 ---
 
