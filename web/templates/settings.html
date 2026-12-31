@@ -51,7 +51,7 @@
                     <label for="font">Letters</label>
                     <select id="font" data-setting="font">
                         {% for value, label in [('lexend', 'Lexend'), ('libre-baskerville', 'Libre Baskerville'), ('lora', 'Lora'), ('source-sans', 'Source Sans 3'), ('literata', 'Literata')] %}
-                        <option value="{{ value }}"{{ ' selected' if value == settings.font_style }}>{{ label }}</option>
+                        <option value="{{ value }}" data-class="font-{{ value }}"{{ ' selected' if value == settings.font_style }}>{{ label }}</option>
                         {% endfor %}
                     </select>
                 </div>
@@ -111,5 +111,6 @@
 
 {% block extra_js %}
 <script src="{{ url_for('static', filename='js/creature.js') }}"></script>
+<script src="{{ url_for('static', filename='js/dropdown.js') }}"></script>
 <script src="{{ url_for('static', filename='js/settings.js') }}"></script>
 {% endblock %}

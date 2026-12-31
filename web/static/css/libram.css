@@ -788,7 +788,61 @@ dialog.lightbox img { display: block; max-width: 95vw; max-height: 92dvh; border
 .part > div > .quiet { margin-bottom: 1rem; }
 .parts > .error-box, .parts > .success-box { margin: 0; }
 .parts .form-group { margin-bottom: 1.25rem; }
-.parts select { min-height: 48px; }
+
+/* Dropdowns (dropdown.js) */
+.dropdown { position: relative; }
+.dropdown button {
+    display: block;
+    width: 100%;
+    min-height: 52px;
+    padding: 0 2.75rem 0 1rem;
+    overflow: hidden;
+    border: 1px solid var(--field);
+    border-radius: 0.625rem;
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 1rem;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+}
+.dropdown button:not([class^="font-"]) { font-family: inherit; }
+.dropdown button:hover { border-color: var(--link); }
+.dropdown::after {
+    content: '';
+    position: absolute;
+    right: 1.125rem;
+    top: 19px;
+    width: 9px;
+    height: 9px;
+    border: solid var(--muted);
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+    pointer-events: none;
+}
+.dropdown:has([aria-expanded="true"])::after { top: 23px; transform: rotate(225deg); }
+.dropdown ul {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: calc(100% + 6px);
+    z-index: 20;
+    max-height: 320px;
+    padding: 0.375rem;
+    overflow-y: auto;
+    border: 1px solid var(--rule);
+    border-radius: 0.625rem;
+    background: var(--surface);
+    box-shadow: 0 12px 30px var(--shadow);
+    list-style: none;
+}
+.dropdown.up ul { top: auto; bottom: calc(100% + 6px); }
+.dropdown li { display: flex; align-items: center; min-height: 44px; padding: 0.375rem 0.75rem; border-radius: 0.375rem; cursor: pointer; }
+.dropdown li.at { background: var(--raised); }
+.dropdown li[aria-selected="true"] { font-weight: 600; }
+.dropdown li[aria-selected="true"]::after { content: ''; flex: none; width: 6px; height: 12px; margin: -3px 0.25rem 0 auto; border: solid var(--link); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+
 .parts .checkbox-label { min-height: 44px; font-size: 0.9375rem; }
 .parts .checkbox-label input { flex: none; width: 20px; height: 20px; }
 .parts > .form-actions { flex-wrap: wrap; gap: 0.75rem; margin-top: 0; }

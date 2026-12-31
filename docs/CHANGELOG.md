@@ -12,6 +12,7 @@ The refresh of December 30, with real data put out of harm's way and a new form 
 - **The add and edit form.** The creature holds the book you are describing: its title appears on the cloth cover as you type, and cover art takes its place when there is some. The ISBN comes first, since it fills in the rest, and what the lookup found is said beside it, not in a pop-up. Types are tags to tap, and one can be taken off again (None). Pauses and other days off are folded away until wanted. The button says what it will do: put it on the shelf, start reading, add to the timeline.
 - The creature also looks at the field you are typing in.
 - **Book types, Settings, Backup, Export and Change password** look like the rest. The creature holds something different in each: ribbons in your types' colours, a card with the sun or the moon, a safe, the file you are about to get, a lock. (After the 2.0 release.)
+- Dropdowns are Libram's own, not the browser's, and each font in the list is shown in itself.
 - Book types shows how many books wear each type. Backups have a Restore button that names the day, and all but the latest six are folded away.
 
 ### Fixes
