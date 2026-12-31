@@ -4,9 +4,12 @@ All notable changes to Libram, organized by date.
 
 ---
 
-## December 31, 2026 — Real data out of harm's way
+## December 31, 2026 — Version 2.0, "P.K. Dick"
+
+The refresh of December 30, with real data put out of harm's way.
 
 ### Fixes
+- **Covers are shown whole, in their own proportions.** They were cropped to one shape, and on a book's page stretched to the height of the text beside them.
 - **Starting Libram on another database could delete every cover.** At startup it removes covers that no book uses, and it asked whichever database it was started on, even one set with `LIBRAM_DB_PATH` for a try-out. It now does this only for the covers folder's own database, and never when that database has no books.
 - A backup entry with a blank folder in the manifest was looked for, and could be deleted, in whatever folder Libram had been started from. It now means the backups folder.
 - An empty `LIBRAM_DB_PATH` counts as not set; a relative one is refused.

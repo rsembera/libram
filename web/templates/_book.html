@@ -3,7 +3,7 @@
 {# The outline or art of a cover. `titled` puts the title on a cloth one. #}
 {% macro cover(book, titled=false, full=false, style='') -%}
 {% if has_cover(book) -%}
-<span class="cover"{% if style %} style="{{ style }}"{% endif %}><img src="{{ url_for('covers.serve_cover' if full else 'covers.serve_thumb', filename=book.cover_filename) }}" alt="" loading="lazy" decoding="async"></span>
+<span class="cover art"{% if style %} style="{{ style }}"{% endif %}><img src="{{ url_for('covers.serve_cover' if full else 'covers.serve_thumb', filename=book.cover_filename) }}" alt="" loading="lazy" decoding="async"></span>
 {%- else -%}
 <span class="cover cloth{{ ' titled' if titled }}" aria-hidden="true" style="background: {{ cloth(book.id) }};{{ style }}">{% if titled %}<span style="--long: {{ longest_word(book.title) }}">{{ book.title }}</span>{% endif %}<svg viewBox="0 0 24 24"><path d="{{ emblem(book.id) }}"></path></svg></span>
 {%- endif %}

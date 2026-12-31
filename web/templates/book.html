@@ -6,7 +6,7 @@
 {% block content %}
 <article class="bookpage">
     {% if has_cover(book) %}
-    <button type="button" class="cover" id="cover-open" aria-label="See the cover larger"><img src="{{ url_for('covers.serve_cover', filename=book.cover_filename) }}" alt=""></button>
+    <button type="button" class="cover art" id="cover-open" aria-label="See the cover larger"><img src="{{ url_for('covers.serve_cover', filename=book.cover_filename) }}" alt=""></button>
     <dialog class="lightbox" id="cover-large" aria-label="Cover"><img src="{{ url_for('covers.serve_cover', filename=book.cover_filename) }}" alt="Cover of {{ book.title }}"></dialog>
     {% else %}
     {{ cover(book, titled=true) }}
