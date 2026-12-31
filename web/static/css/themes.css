@@ -92,7 +92,7 @@
     --chart-alt: #A980F0;
 }
 
-/* The names the older pages (backups, export, types, the date picker) use */
+/* The names the older pages (the date picker, the overlays) use */
 :root {
     --bg-page: var(--page);
     --bg-secondary: var(--page);

@@ -1,116 +1,35 @@
 {% extends "base.html" %}
+{% from '_book.html' import creature, count with context %}
 
-{% block title %}Manage Book Types - Libram{% endblock %}
+{% block title %}Book types - Libram{% endblock %}
 
-{% block extra_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/manage_types.css') }}">
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/rooms.css') }}">{% endblock %}
+
+{% block hero %}
+<div class="room">
+    {% call creature() %}<span class="held ribbons">{% for t in types[:6] %}<i style="background: {{ t.color }}"></i>{% endfor %}</span>{% endcall %}
+    <div>
+        <h1>Book types</h1>
+        <p>Every creature has its own way of sorting things.</p>
+        <a href="{{ url_for('types.add_type') }}" class="btn btn-amber">Add a type</a>
+    </div>
+</div>
 {% endblock %}
 
 {% block content %}
-<div class="form-card types-page">
-    <div class="form-header">
+{% set most = types|map(attribute='book_count')|max|default(0) %}
+<div class="parts">
+    <section class="part">
+        <h2 class="grimoire">Yours</h2>
         <div>
-            <h2>
-                <i class="ph ph-tag page-icon"></i>
-                Manage Book Types
-            </h2>
-            <p class="page-subtitle">Categorize your books by type</p>
-        </div>
-        <a href="{{ url_for('types.add_type') }}" class="btn btn-primary">
-            <i class="ph ph-plus"></i> Add Type
-        </a>
-    </div>
-    
-    <div class="section-header">Book Types</div>
-    <table class="types-table">
-        <thead>
-            <tr>
-                <th>Name</th>
-                <th>Colour</th>
-                <th class="text-center">Books</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for type in types %}
-            <tr onclick="window.location='{{ url_for('types.edit_type', type_id=type.id) }}'">
-                <td>
-                    <strong>{{ type.name }}</strong>
-                </td>
-                <td>
-                    <span class="type-badge" style="background-color: {{ type.color }}">
-                        {{ type.color_name }}
-                    </span>
-                </td>
-                <td class="text-center book-count">
-                    {{ type.book_count }}
-                </td>
-            </tr>
+            {% for t in types %}
+            <a class="kindrow" href="{{ url_for('types.edit_type', type_id=t.id) }}" style="--kind: {{ t.color }}; --share: {{ (100 * t.book_count / most)|round(1) if most else 0 }}%">
+                <b>{{ t.name }}</b><i></i><span class="count">{{ count(t.book_count, 'book', 'books') if t.book_count else 'None yet' }}</span>
+            </a>
             {% endfor %}
-        </tbody>
-    </table>
-    <small class="helper-text">
-        Click any row to edit. Types with 0 books can be deleted.
-    </small>
-    
-    <a href="{{ url_for('books.index') }}" class="btn btn-secondary back-btn">
-        <i class="ph ph-arrow-left"></i> Back
-    </a>
-</div>
-
-<!-- Delete Confirmation Modal -->
-<div id="delete-modal" class="modal-overlay" style="display: none;">
-    <div class="modal-content">
-        <h3>Delete Type</h3>
-        <p>Are you sure you want to delete "<span id="delete-type-name"></span>"?</p>
-        <div class="modal-buttons">
-            <button onclick="closeDeleteModal()" class="btn btn-secondary">Cancel</button>
-            <button onclick="doDelete()" class="btn btn-danger">Delete</button>
         </div>
-    </div>
+    </section>
 </div>
 {% endblock %}
 
-{% block extra_js %}
-<script>
-let deleteTypeId = null;
-
-function confirmDelete(typeId, typeName) {
-    deleteTypeId = typeId;
-    document.getElementById('delete-type-name').textContent = typeName;
-    document.getElementById('delete-modal').style.display = 'flex';
-}
-
-function closeDeleteModal() {
-    document.getElementById('delete-modal').style.display = 'none';
-    deleteTypeId = null;
-}
-
-async function doDelete() {
-    if (!deleteTypeId) return;
-    
-    try {
-        const response = await fetch(`/types/${deleteTypeId}/delete`, {
-            method: 'POST'
-        });
-        const data = await response.json();
-        
-        if (data.success) {
-            window.location.reload();
-        } else {
-            alert(data.error || 'Failed to delete type');
-            closeDeleteModal();
-        }
-    } catch (err) {
-        alert('Error deleting type');
-        closeDeleteModal();
-    }
-}
-
-// Close modal on backdrop click
-document.addEventListener('click', function(e) {
-    if (e.target.id === 'delete-modal') {
-        closeDeleteModal();
-    }
-});
-</script>
-{% endblock %}
+{% block extra_js %}<script src="{{ url_for('static', filename='js/creature.js') }}"></script>{% endblock %}

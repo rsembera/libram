@@ -111,7 +111,7 @@ Format: `pbkdf2:600000:<salt_hex>:<hash_hex>`
 
 The add/edit form is `book_form.html`, `book_form.css` and `book_form.js`. Its ISBN and cover controls sit in the band, outside the `<form>` element, tied to it with `form="book-form"`; code that changes them dispatches `form-guard:refresh`.
 
-`libram.css` is the band across the top, the home page, the book page, dialogs and stats. It is written for phones first, with breakpoints at 640px and 960px. `shared.css` has the fonts, buttons and forms; the remaining stylesheets belong to one page each.
+`libram.css` is the band across the top, the home page, the book page, dialogs and stats. It is written for phones first, with breakpoints at 640px and 960px. `shared.css` has the fonts, buttons and forms; `rooms.css` is for book types, settings, backup, export and the password page, and has what the creature holds in each (`{% call creature() %}` puts something other than a book in its grip). Those pages and the book form share the `.room` and `.parts` layout in `libram.css`. The remaining stylesheets belong to one page each.
 
 The creature is an SVG macro in `templates/_book.html`, drawn in two layers with the cover between them. `creature.js` moves its pupil and keeps still under `prefers-reduced-motion`.
 

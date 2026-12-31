@@ -1,10 +1,9 @@
 {% extends "base.html" %}
+{% from '_book.html' import creature with context %}
 
 {% block title %}Settings - Libram{% endblock %}
 
-{% block extra_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/settings.css') }}">
-{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/rooms.css') }}">{% endblock %}
 
 {% macro option(name, value, label, chosen) -%}
 <label><input type="radio" name="{{ name }}" value="{{ value }}"{{ ' checked' if value == chosen }}>{{ label }}</label>
@@ -12,61 +11,76 @@
 
 {% macro colour_choice(rating, chosen) -%}
 <fieldset class="colours" data-rating="{{ rating }}">
-    <legend>{{ 'Best' if rating == 5 else 'Worst' }}</legend>
+    <legend>{{ 'The best' if rating == 5 else 'The worst' }}</legend>
     {% for hex, name in [('#1F2937', 'Black'), ('#64748B', 'Slate'), ('#EF4444', 'Red'), ('#F97316', 'Orange'), ('#10B981', 'Green'), ('#14B8A6', 'Teal'), ('#3B82F6', 'Blue'), ('#6366F1', 'Indigo'), ('#8B5CF6', 'Purple'), ('#EC4899', 'Pink')] %}
-    <label title="{{ name }}"><input type="radio" name="rating_{{ rating }}" value="{{ hex }}" data-name="{{ name }}" aria-label="{{ name }}"{{ ' checked' if hex == chosen }}><span style="background: {{ hex }}"></span></label>
+    <label title="{{ name }}"><input type="radio" name="rating_{{ rating }}" value="{{ hex }}" data-name="{{ name }}" aria-label="{{ name }}"{{ ' checked' if hex == chosen }}><svg viewBox="0 0 24 24" fill="{{ hex }}" aria-hidden="true"><path d="M12 2C12.8 8.6 15.4 11.2 22 12C15.4 12.8 12.8 15.4 12 22C11.2 15.4 8.6 12.8 2 12C8.6 11.2 11.2 8.6 12 2Z"></path></svg></label>
     {% endfor %}
 </fieldset>
 {%- endmacro %}
 
-{% block content %}
+{% block hero %}
+<div class="room">
+    {% call creature() %}<span class="held card">
+        <svg class="sun" viewBox="0 0 48 48"><circle cx="24" cy="24" r="9"></circle><path d="M24 4V9M24 39V44M4 24H9M39 24H44M10 10L13.500 13.500M34.500 34.500L38 38M38 10L34.500 13.500M13.500 34.500L10 38"></path></svg>
+        <svg class="moon" viewBox="0 0 48 48"><path d="M30 6A18 18 0 1 0 42 32A15 15 0 0 1 30 6Z"></path></svg>
+        Aa
+    </span>{% endcall %}
+    <div>
+        <h1>Settings</h1>
+        <p id="saved" role="status">Changes are saved as you make them.</p>
+    </div>
+</div>
+{% endblock %}
 
-<div class="settings-card">
-    <h1 class="grimoire">Settings</h1>
-    <p class="quiet" id="saved" role="status">Changes are saved as you make them.</p>
-    
-    <section>
-        <h2>Look</h2>
-        <div class="form-group">
-            <fieldset class="choice" data-setting="theme">
-                <legend class="visually-hidden">Day or night</legend>
-                {{ option('theme', 'auto', 'Match device', settings.theme) }}
-                {{ option('theme', 'day', 'Day', settings.theme) }}
-                {{ option('theme', 'night', 'Night', settings.theme) }}
-            </fieldset>
-        </div>
-        <div class="form-row">
+{% block content %}
+<div class="parts">
+    <section class="part">
+        <h2 class="grimoire">The look</h2>
+        <div>
             <div class="form-group">
-                <label for="font">Font</label>
-                <select id="font" data-setting="font">
-                    {% for value, label in [('lexend', 'Lexend'), ('libre-baskerville', 'Libre Baskerville'), ('lora', 'Lora'), ('source-sans', 'Source Sans 3'), ('literata', 'Literata')] %}
-                    <option value="{{ value }}"{{ ' selected' if value == settings.font_style }}>{{ label }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-            <div class="form-group">
-                <p class="plainlabel">Text size</p>
-                <fieldset class="choice" data-setting="font-size">
-                    <legend class="visually-hidden">Text size</legend>
-                    {{ option('size', 's', 'Small', settings.font_size) }}
-                    {{ option('size', 'm', 'Medium', settings.font_size) }}
-                    {{ option('size', 'l', 'Large', settings.font_size) }}
+                <p class="plainlabel">Light</p>
+                <fieldset class="choice" data-setting="theme">
+                    <legend class="visually-hidden">Day or night</legend>
+                    {{ option('theme', 'day', 'Day', theme) }}
+                    {{ option('theme', 'night', 'Night', theme) }}
+                    {{ option('theme', 'auto', 'Like the device', theme) }}
                 </fieldset>
             </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="font">Letters</label>
+                    <select id="font" data-setting="font">
+                        {% for value, label in [('lexend', 'Lexend'), ('libre-baskerville', 'Libre Baskerville'), ('lora', 'Lora'), ('source-sans', 'Source Sans 3'), ('literata', 'Literata')] %}
+                        <option value="{{ value }}"{{ ' selected' if value == settings.font_style }}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <p class="plainlabel">Size</p>
+                    <fieldset class="choice" data-setting="font-size">
+                        <legend class="visually-hidden">Text size</legend>
+                        {{ option('size', 's', 'Small', settings.font_size) }}
+                        {{ option('size', 'm', 'Medium', settings.font_size) }}
+                        {{ option('size', 'l', 'Large', settings.font_size) }}
+                    </fieldset>
+                </div>
+            </div>
+            <label class="checkbox-label"><input type="checkbox" id="show-astrology"{{ ' checked' if settings.show_astrology != '0' }}> Show where the sun and moon are</label>
         </div>
-        <label class="checkbox-label"><input type="checkbox" id="show-astrology"{{ ' checked' if settings.show_astrology != '0' }}> Show where the sun and moon are</label>
     </section>
-    
-    <section>
-        <h2>Rating colours</h2>
-        <p class="quiet">Gold, silver and bronze stay as they are.</p>
-        {{ colour_choice(5, settings.rating_5_color) }}
-        {{ colour_choice(1, settings.rating_1_color) }}
+
+    <section class="part">
+        <h2 class="grimoire">The stars</h2>
+        <div>
+            <p class="quiet">Gold, silver and bronze stay as they are.</p>
+            {{ colour_choice(5, settings.rating_5_color) }}
+            {{ colour_choice(1, settings.rating_1_color) }}
+        </div>
     </section>
-    
-    <section>
-        <h2>Security</h2>
-        <div class="form-row">
+
+    <section class="part">
+        <h2 class="grimoire">The door</h2>
+        <div>
             <div class="form-group">
                 <label for="timeout">Log out after</label>
                 <select id="timeout" data-setting="timeout">
@@ -75,32 +89,27 @@
                     {% endfor %}
                 </select>
             </div>
+            <a href="{{ url_for('auth.change_password') }}" class="btn btn-secondary">Change password</a>
         </div>
-        <a href="{{ url_for('auth.change_password') }}" class="btn btn-secondary">Change password</a>
     </section>
-    
-    <!-- About Link -->
-    <div class="about-link-container">
-        <a href="javascript:void(0);" onclick="showAboutModal()" class="about-link">
-            About Libram
-        </a>
-    </div>
 
-    <!-- About Modal -->
-    <div id="about-modal" class="modal-overlay" style="display: none;">
-        <div class="about-modal-content">
-            <img src="{{ url_for('static', filename='img/about-logo.png') }}" alt="Libram Logo" class="about-modal-logo">
-            <p class="version">v2.0 P.K. Dick</p>
-            <p class="credits">Designed by Richard Sembera</p>
-            <p class="credits">Coded by Claude Opus 4.5 and 5.6</p>
-            <p class="motto">"Some books read you back."</p>
-            <button onclick="closeAboutModal()" class="btn about-close-btn">Close</button>
-        </div>
-    </div>
+    <section class="part">
+        <h2 class="grimoire">The beastie</h2>
+        <div><button type="button" class="btn btn-secondary" id="about-open">About Libram</button></div>
+    </section>
 </div>
 
+<dialog id="about" aria-label="About Libram">
+    <img src="{{ url_for('static', filename='img/about-logo.png') }}" alt="The Libram creature">
+    <p class="version">v2.0 P.K. Dick</p>
+    <p>Designed by Richard Sembera</p>
+    <p>Coded by Claude Opus 4.5 and 5.6</p>
+    <p class="motto">"Some books read you back."</p>
+    <button type="button" class="btn btn-primary" id="about-close">Close</button>
+</dialog>
 {% endblock %}
 
 {% block extra_js %}
+<script src="{{ url_for('static', filename='js/creature.js') }}"></script>
 <script src="{{ url_for('static', filename='js/settings.js') }}"></script>
 {% endblock %}

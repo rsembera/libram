@@ -767,6 +767,56 @@ dialog.lightbox img { display: block; max-width: 95vw; max-height: 92dvh; border
 }
 
 /* ============================================
+   THE BACK ROOMS
+   Book types, settings, backup, export and password: the creature and a
+   heading in the band (.room), then parts with a heading and its fields
+   (.parts, also the book form). What it holds is in rooms.css.
+   ============================================ */
+.room { display: flex; align-items: center; gap: 1.125rem; max-width: 900px; margin: 0 auto; padding-bottom: 1.25rem; }
+.room > div:last-child { min-width: 0; }
+.room .creature { --size: 132px; margin-left: -0.5rem; }
+.room h1 { font-family: var(--font-grimoire); font-size: 1.9rem; font-weight: 400; line-height: 1.15; }
+.room p { margin-top: 0.375rem; color: var(--band-muted); font-size: 0.9375rem; }
+.room .btn { margin-top: 0.875rem; }
+
+.parts { display: grid; gap: 2rem; max-width: 900px; margin: 0 auto; }
+.parts > *, .part > div { min-width: 0; }
+.parts [hidden] { display: none; }
+.part { display: grid; gap: 0.875rem; align-items: start; }
+.part + .part { padding-top: 1.75rem; border-top: 1px solid var(--rule); }
+.part > div > :last-child { margin-bottom: 0; }
+.part > div > .quiet { margin-bottom: 1rem; }
+.parts > .error-box, .parts > .success-box { margin: 0; }
+.parts .form-group { margin-bottom: 1.25rem; }
+.parts select { min-height: 48px; }
+.parts .checkbox-label { min-height: 44px; font-size: 0.9375rem; }
+.parts .checkbox-label input { flex: none; width: 20px; height: 20px; }
+.parts > .form-actions { flex-wrap: wrap; gap: 0.75rem; margin-top: 0; }
+.parts > .form-actions .btn { white-space: nowrap; }
+
+@media (max-width: 639px) {
+    .parts .actions-right { flex: 1; }
+    .parts .actions-right .btn-primary { flex: 1; padding: 0 0.75rem; }
+    /* Four side by side are too many for a phone */
+    .choice.four { display: grid; grid-template-columns: 1fr 1fr; }
+}
+
+@media (min-width: 640px) {
+    .room { gap: 2rem; padding-bottom: 1.75rem; }
+    .room .creature { --size: 200px; margin-left: 0; }
+    .room h1 { font-size: 2.5rem; }
+    .room p { font-size: 1.0625rem; }
+}
+
+/* Headings stand under the creature, fields under its heading */
+@media (min-width: 960px) {
+    .room { gap: 2.5rem; }
+    .room .creature { --size: 220px; margin: 0 20px; }
+    .part { grid-template-columns: 260px minmax(0, 1fr); gap: 2.5rem; }
+    .parts > .choice, .parts > .error-box, .parts > .success-box, .parts > .form-actions { margin-left: calc(260px + 2.5rem); }
+}
+
+/* ============================================
    COVER ART
    Shown whole and in its own proportions, never cropped or stretched: the
    sizes above are for cloth covers, which are all one shape. Here they give

@@ -95,24 +95,22 @@ Go to **Book types** in the menu to add, edit, or delete types. Each type has a 
 
 Settings is in the menu, at the top right. Changes are saved as you make them.
 
-### Appearance
+### The Look
 
-- **Day or night** — Match your device, or stay with one
-- **Font** — Choose from Lexend, Libre Baskerville, Lora, Source Sans 3, or Literata
-- **Font Size** — Small, Medium, or Large
+- **Light** — Day, night, or like the device
+- **Letters** — Choose from Lexend, Libre Baskerville, Lora, Source Sans 3, or Literata
+- **Size** — Small, Medium, or Large
 
-### Rating Colors
+### The Stars
 
 Customize the colors for your 1-star and 5-star ratings. Ratings 2-4 (bronze, silver, gold) are fixed. Choose from colors like Black, Green, Blue, Purple, and more.
 
-### Show Astrology
+**Show where the sun and moon are** turns their signs on or off beside the date on the home page.
 
-Toggle sun/moon sign display in the fortune bar.
+### The Door
 
-### Security
-
-- **Change Password** — Update your login password
-- **Session Timeout** — Auto-logout after inactivity (15 min to 2 hours, or never)
+- **Log out after** — 15 minutes to 2 hours without activity, or never
+- **Change password**
 
 ---
 
@@ -122,14 +120,14 @@ Go to **Export** to download your reading data.
 
 **Formats:**
 
-- **CSV** — Spreadsheet-compatible, good for analysis or backup
-- **Markdown** — Human-readable, good for sharing or printing
+- **Counting** — A CSV file, for any spreadsheet
+- **Reading** — A Markdown file, good for sharing or printing, as a list with notes or as tables
 
 **Options:**
 
-- **Date Range** — Export all books or filter by start/end date
+- **Begun from / Until** — Leave both alone for every book
 - **Order** — Newest first or oldest first
-- **Include the shelf** — Books on the shelf have no dates, so a date range leaves them out
+- **Bring the shelf too** — Books on the shelf have no dates, so a date range leaves them out
 
 ---
 
@@ -139,15 +137,15 @@ Go to **Backup** to manage your data backups.
 
 ### Manual Backup
 
-Click **Create Backup Now** to save a snapshot of your database.
+Click **Back up now** to save a snapshot of your books, covers and settings.
 
 ### Auto-Backup
 
 Enable automatic backups with your preferred frequency and retention period:
 
-- **Frequency:** Every Session, Daily, Weekly, or Manual Only
-- **Retention:** 1 Month, 6 Months, 1 Year, or Forever
-- **Location:** App folder (default) or a detected cloud folder (iCloud, Dropbox, Google Drive, OneDrive)
+- **Back up:** Every session, Daily, Weekly, or By hand
+- **Keep each one for:** 1 month, 6 months, 1 year, or Forever
+- **Where:** Libram's own folder (default) or a detected cloud folder (iCloud, Dropbox, Google Drive, OneDrive)
 
 Backups are created on logout and app shutdown. If the database hasn't changed since the last backup, it's skipped.
 
@@ -155,11 +153,11 @@ Backups older than the retention period are removed when a new backup is made, a
 
 ### Restore
 
-To restore from a backup, click the restore icon next to any backup file. This replaces your current data with the backup — use with caution. Libram saves a safety backup of the current state first, and that safety backup appears in the list too.
+To restore from a backup, click **Restore** beside any backup. This replaces your current data with the backup — use with caution. Libram saves a safety backup of the current state first, and that safety backup appears in the list too.
 
 Backups include the database, cover images, and any background images you uploaded.
 
-**Restoring on a new computer:** copy your backup `.zip` files into Libram's `backups` folder (or choose the same cloud folder under Backup Location), then open the Backup page. Libram rebuilds its list of restore points from the files it finds.
+**Restoring on a new computer:** copy your backup `.zip` files into Libram's `backups` folder (or choose the same cloud folder under **Where**), then open the Backup page. Libram rebuilds its list of restore points from the files it finds.
 
 ---
 

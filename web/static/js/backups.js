@@ -1,230 +1,77 @@
-/* Libram - Backups JavaScript */
+/* Backup: make one, set the habits, go back to one. */
+(function() {
+    const el = id => document.getElementById(id);
+    const news = el('news');
+    const creature = document.querySelector('.creature');
 
-let pendingRestoreId = null;
-
-// Track current dropdown values
-let currentFrequency = null;
-let currentRetention = null;
-let currentLocation = null;
-
-// ============================================================================
-// CUSTOM DROPDOWN HANDLING
-// ============================================================================
-
-function toggleDropdown(dropdownId) {
-    const dropdown = document.getElementById(dropdownId);
-    const isOpen = dropdown.classList.contains('open');
-    
-    // Close all dropdowns first
-    document.querySelectorAll('.custom-dropdown').forEach(d => {
-        d.classList.remove('open');
-    });
-    
-    // Toggle the clicked one
-    if (!isOpen) {
-        dropdown.classList.toggle('open');
+    async function post(url, body) {
+        const result = await (await fetch(url, { method: 'POST', body })).json();
+        if (result.status !== 'ok') throw new Error(result.message || 'Unknown error');
+        return result;
     }
-}
 
-function selectFrequency(element) {
-    const value = element.dataset.value;
-    const text = element.textContent.trim();
-    
-    document.getElementById('frequency-selected-text').textContent = text;
-    
-    document.querySelectorAll('#frequency-dropdown .custom-dropdown-option').forEach(opt => {
-        opt.classList.remove('selected');
-    });
-    element.classList.add('selected');
-    
-    document.getElementById('frequency-dropdown').classList.remove('open');
-    
-    currentFrequency = value;
-    saveBackupSettings();
-}
-
-function selectRetention(element) {
-    const value = element.dataset.value;
-    const text = element.textContent.trim();
-    
-    document.getElementById('retention-selected-text').textContent = text;
-    
-    document.querySelectorAll('#retention-dropdown .custom-dropdown-option').forEach(opt => {
-        opt.classList.remove('selected');
-    });
-    element.classList.add('selected');
-    
-    document.getElementById('retention-dropdown').classList.remove('open');
-    
-    currentRetention = value;
-    saveBackupSettings();
-}
-
-function selectLocation(element) {
-    const value = element.dataset.value;
-    const text = element.textContent.trim();
-    const previousLocation = currentLocation;
-    
-    document.getElementById('location-selected-text').textContent = text;
-    
-    document.querySelectorAll('#location-dropdown .custom-dropdown-option').forEach(opt => {
-        opt.classList.remove('selected');
-    });
-    element.classList.add('selected');
-    
-    document.getElementById('location-dropdown').classList.remove('open');
-    
-    currentLocation = value;
-    saveBackupSettings(previousLocation !== value);
-}
-
-// ============================================================================
-// SETTINGS SAVE
-// ============================================================================
-
-function saveBackupSettings(locationChanged = false) {
-    const formData = new FormData();
-    formData.append('frequency', currentFrequency);
-    formData.append('retention', currentRetention);
-    formData.append('location', currentLocation);
-    
-    fetch('/backups/settings', {
-        method: 'POST',
-        body: formData
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.status !== 'ok') {
-            showMessage('Error', 'Error saving settings: ' + (data.message || 'Unknown error'));
-        } else if (locationChanged) {
-            window.location.reload();
-        }
-    })
-    .catch(err => {
-        showMessage('Error', 'Error saving settings');
-    });
-}
-
-// ============================================================================
-// BACKUP OPERATIONS
-// ============================================================================
-
-function createBackup() {
-    const btn = event.target.closest('button');
-    const originalText = btn.innerHTML;
-    btn.innerHTML = '<i class="ph ph-circle-notch ph-spin icon-sm icon-inline"></i> Creating...';
-    btn.disabled = true;
-    
-    // Show progress modal
-    document.getElementById('progress-modal-title').textContent = 'Creating Backup...';
-    document.getElementById('progress-modal-text').textContent = 'This may take a moment for large libraries with many covers.';
-    document.getElementById('progress-modal').style.display = 'flex';
-    
-    fetch('/backups/create', {
-        method: 'POST'
-    })
-    .then(response => response.json())
-    .then(data => {
-        document.getElementById('progress-modal').style.display = 'none';
-        if (data.status === 'ok') {
-            if (data.no_changes) {
-                showMessage('No Changes', 'No changes since last backup.');
-                btn.innerHTML = originalText;
-                btn.disabled = false;
+    // --- Back up now --------------------------------------------------------
+    el('back-up').addEventListener('click', async function() {
+        this.disabled = true;
+        creature.classList.add('searching');
+        news.textContent = 'Putting it all in the safe…';
+        try {
+            const made = await post('/backups/create');
+            if (made.no_changes) {
+                news.textContent = 'Nothing has changed since the last one.';
             } else {
-                showMessage('Backup Created', 
-                    `Created ${data.type} backup: ${data.filename} (${data.size})`);
+                news.textContent = `Safe and sound (${made.size}).`;
                 setTimeout(() => location.reload(), 1500);
+                return; // the button stays off until the page is back
             }
-        } else {
-            showMessage('Error', 'Error creating backup: ' + data.message);
-            btn.innerHTML = originalText;
-            btn.disabled = false;
+        } catch (err) {
+            news.textContent = 'The backup was not made: ' + err.message;
+        } finally {
+            creature.classList.remove('searching');
         }
-    })
-    .catch(err => {
-        document.getElementById('progress-modal').style.display = 'none';
-        showMessage('Error', 'Error creating backup');
-        btn.innerHTML = originalText;
-        btn.disabled = false;
+        this.disabled = false;
     });
-}
 
-function confirmRestore(restorePointId) {
-    pendingRestoreId = restorePointId;
-    document.getElementById('restore-modal').style.display = 'flex';
-}
+    // --- Habits, saved as they change ---------------------------------------
+    el('habits').addEventListener('change', async function(e) {
+        try {
+            await post('/backups/settings', new FormData(this));
+            news.textContent = 'Saved.';
+            // Another folder: show its path
+            if (e.target.id === 'location') location.reload();
+        } catch (err) {
+            news.textContent = 'That was not saved: ' + err.message;
+        }
+    });
+    el('habits').addEventListener('submit', e => e.preventDefault());
 
-function closeModal(modalId) {
-    document.getElementById(modalId).style.display = 'none';
-    pendingRestoreId = null;
-}
+    // --- Restore ------------------------------------------------------------
+    const ask = el('restore-dialog');
+    const busy = el('busy');
+    let chosen = null;
 
-function showMessage(title, text) {
-    document.getElementById('message-modal-title').textContent = title;
-    document.getElementById('message-modal-text').textContent = text;
-    document.getElementById('message-modal').style.display = 'flex';
-}
+    document.querySelectorAll('[data-restore]').forEach(function(button) {
+        button.addEventListener('click', function() {
+            chosen = button.dataset.restore;
+            el('restore-day').textContent = button.dataset.day;
+            ask.showModal();
+        });
+    });
+    el('restore-cancel').addEventListener('click', () => ask.close());
+    ask.addEventListener('click', e => { if (e.target === ask) ask.close(); });
+    busy.addEventListener('cancel', e => e.preventDefault()); // Escape does not stop it
 
-function doRestore() {
-    if (!pendingRestoreId) return;
-    
-    // Capture the ID before closing modal (which clears it)
-    const restoreId = pendingRestoreId;
-    
-    closeModal('restore-modal');
-    
-    // Show progress modal
-    document.getElementById('progress-modal-title').textContent = 'Restoring Backup...';
-    document.getElementById('progress-modal-text').textContent = 'Please wait while your data is being restored.';
-    document.getElementById('progress-modal').style.display = 'flex';
-    
-    fetch('/backups/restore/' + encodeURIComponent(restoreId), {
-        method: 'POST'
-    })
-    .then(response => response.json())
-    .then(data => {
-        document.getElementById('progress-modal').style.display = 'none';
-        if (data.status === 'ok') {
-            showMessage('Restore Complete', 
-                `Successfully restored from: ${data.restored_from}`);
+    el('restore').addEventListener('click', async function() {
+        ask.close();
+        busy.showModal();
+        try {
+            const result = await post('/backups/restore/' + encodeURIComponent(chosen));
+            el('busy-news').textContent = `Done. This is ${result.restored_from}.`;
             setTimeout(() => location.reload(), 1500);
-        } else {
-            showMessage('Error', 'Error restoring backup: ' + data.message);
-        }
-    })
-    .catch(err => {
-        document.getElementById('progress-modal').style.display = 'none';
-        showMessage('Error', 'Error restoring backup');
-    });
-}
-
-// ============================================================================
-// INITIALIZATION
-// ============================================================================
-
-// Close dropdowns when clicking outside
-document.addEventListener('click', function(e) {
-    document.querySelectorAll('.custom-dropdown').forEach(dropdown => {
-        if (!dropdown.contains(e.target)) {
-            dropdown.classList.remove('open');
+        } catch (err) {
+            busy.close();
+            news.textContent = 'The restore did not work: ' + err.message;
+            window.scrollTo(0, 0);
         }
     });
-    
-    // Close modals on click outside
-    if (e.target.classList.contains('modal')) {
-        e.target.style.display = 'none';
-        pendingRestoreId = null;
-    }
-});
-
-// Initialize current values from selected options
-document.addEventListener('DOMContentLoaded', function() {
-    const freqSelected = document.querySelector('#frequency-dropdown .custom-dropdown-option.selected');
-    const retSelected = document.querySelector('#retention-dropdown .custom-dropdown-option.selected');
-    const locSelected = document.querySelector('#location-dropdown .custom-dropdown-option.selected');
-    
-    if (freqSelected) currentFrequency = freqSelected.dataset.value;
-    if (retSelected) currentRetention = retSelected.dataset.value;
-    if (locSelected) currentLocation = locSelected.dataset.value;
-});
+})();

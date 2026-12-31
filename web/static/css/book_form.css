@@ -73,21 +73,8 @@
 
 /* ============================================
    THE FIELDS
+   (The layout, .parts, is in libram.css with the back rooms)
    ============================================ */
-.bookform {
-    display: grid;
-    gap: 2rem;
-    max-width: 900px;
-    margin: 0 auto;
-}
-
-.bookform > *, .part > div { min-width: 0; }
-.bookform [hidden] { display: none; }
-.part { display: grid; gap: 0.875rem; align-items: start; }
-.part + .part { padding-top: 1.75rem; border-top: 1px solid var(--rule); }
-.part > div > :last-child { margin-bottom: 0; }
-.bookform .error-box { margin: 0; }
-.bookform .form-group { margin-bottom: 1.25rem; }
 .bookform input.title-field { font-family: var(--font-literata); font-size: 1.375rem; font-weight: 600; }
 .bookform input.subtitle-field { font-family: var(--font-literata); font-style: italic; }
 .author-row { display: grid; grid-template-columns: 1fr 6.5rem; gap: 0.875rem; }
@@ -179,13 +166,8 @@
     font-size: max(1rem, 16px);
 }
 
-.bookform .form-actions { flex-wrap: wrap; gap: 0.75rem; margin-top: 0; }
-.bookform .form-actions .btn { white-space: nowrap; }
-
 @media (max-width: 639px) {
     .bring h1, .bring .now-label { text-align: center; }
-    .bookform .actions-right { flex: 1; }
-    .bookform .actions-right .btn-primary { flex: 1; padding: 0 0.75rem; }
 }
 
 @media (min-width: 640px) {
@@ -198,10 +180,7 @@
     .pause .btn { grid-column: auto; min-height: 46px; }
 }
 
-/* Headings stand under the creature, fields under the ISBN */
 @media (min-width: 960px) {
     .bring .creature { --size: 260px; }
     .bring { gap: 2.5rem; }
-    .part { grid-template-columns: 260px minmax(0, 1fr); gap: 2.5rem; }
-    .bookform .choice, .bookform .error-box, .bookform .form-actions { margin-left: calc(260px + 2.5rem); }
 }

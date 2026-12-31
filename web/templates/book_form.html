@@ -42,7 +42,7 @@
 {% block content %}
 <template id="cloth-cover">{{ cover({'id': held.id, 'title': ''}, titled=true) }}</template>
 
-<form method="post" id="book-form" class="bookform" enctype="multipart/form-data" data-dirty-guard>
+<form method="post" id="book-form" class="parts bookform" enctype="multipart/form-data" data-dirty-guard>
     <input type="hidden" id="cover_filename" name="cover_filename" value="{{ held.cover_filename or '' }}">
 
     {% if errors %}

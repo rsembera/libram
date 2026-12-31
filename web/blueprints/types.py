@@ -33,12 +33,9 @@ def _safe_color(value: str | None, default: str) -> str:
     return value if value and _HEX_COLOR_RE.match(value) else default
 
 
-# Helper to get color name from hex
-def get_color_name(hex_color: str) -> str:
-    for c in COLOR_PALETTE:
-        if c['hex'].upper() == hex_color.upper():
-            return c['name']
-    return hex_color
+def _bubble_for(color: str, default: str) -> str:
+    """The pale shade that goes with a palette colour."""
+    return next((c['bubble'] for c in COLOR_PALETTE if c['hex'].upper() == color.upper()), default)
 
 
 @types_bp.route('/types')
@@ -46,11 +43,6 @@ def manage_types() -> str:
     """Display book types management page."""
     db = current_app.get_db()
     all_types = db.get_all_book_types_with_counts()
-    
-    # Add color name to each type
-    for t in all_types:
-        t['color_name'] = get_color_name(t['color'])
-    
     return render_template('manage_types.html', types=all_types)
 
 
@@ -61,7 +53,7 @@ def add_type() -> str | Response:
     if request.method == 'POST':
         name = request.form.get('name', '').strip()[:9]  # 9 char limit
         color = _safe_color(request.form.get('color'), '#9FCFC0')
-        bubble_color = _safe_color(request.form.get('bubble_color'), '#E0F2EE')
+        bubble_color = _bubble_for(color, '#E0F2EE')
         
         if name:
             try:
@@ -69,7 +61,8 @@ def add_type() -> str | Response:
                 return redirect(url_for('types.manage_types'))
             except Exception as e:
                 error = "A type with that name already exists." if "UNIQUE" in str(e) else str(e)
-                return render_template('add_edit_type.html', type=None, colors=COLOR_PALETTE, error=error)
+                return render_template('add_edit_type.html', type=None, colors=COLOR_PALETTE,
+                                       error=error, name=name, color=color)
         
     return render_template('add_edit_type.html', type=None, colors=COLOR_PALETTE)
 
@@ -91,7 +84,7 @@ def edit_type(type_id):
     if request.method == 'POST':
         name = request.form.get('name', '').strip()[:9]
         color = _safe_color(request.form.get('color'), type_obj['color'])
-        bubble_color = _safe_color(request.form.get('bubble_color'), type_obj['bubble_color'])
+        bubble_color = _bubble_for(color, type_obj['bubble_color'])
         
         if name:
             try:
@@ -100,7 +93,8 @@ def edit_type(type_id):
             except Exception as e:
                 error = "A type with that name already exists." if "UNIQUE" in str(e) else str(e)
                 return render_template('add_edit_type.html', type=type_obj, colors=COLOR_PALETTE, 
-                                       can_delete=can_delete, book_count=book_count, error=error)
+                                       can_delete=can_delete, book_count=book_count, error=error,
+                                       name=name, color=color)
     
     return render_template('add_edit_type.html', type=type_obj, colors=COLOR_PALETTE,
                            can_delete=can_delete, book_count=book_count)

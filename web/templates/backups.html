@@ -1,179 +1,102 @@
 {% extends "base.html" %}
+{% from '_book.html' import creature, count with context %}
 
-{% block title %}Backups - Libram{% endblock %}
+{% block title %}Backup - Libram{% endblock %}
 
-{% block extra_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/backups.css') }}">
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/rooms.css') }}">{% endblock %}
+
+{% macro point_row(point) -%}
+{% set day = point.display_name|replace(' (Safety backup)', '') %}
+<article class="point">
+    <div>
+        <h3>{{ day }}</h3>
+        <p>{{ {'full': 'Everything', 'incremental': 'What had changed since the one before', 'pre_restore': 'Safety copy, made just before a restore'}[point.type] }}
+            {%- if point.dependent_count %}; {{ count(point.dependent_count, 'later one builds', 'later ones build') }} on it{% endif %}<br>{{ point.filename }}</p>
+    </div>
+    <button type="button" class="btn btn-secondary btn-sm" data-restore="{{ point.id }}" data-day="{{ day }}">Restore</button>
+</article>
+{%- endmacro %}
+
+{% block hero %}
+<div class="room">
+    {% call creature() %}<span class="held safe"><svg viewBox="0 0 100 150"><rect x="12" y="14" width="76" height="116" rx="6"></rect><path d="M12 38H6M12 106H6M24 130V140M76 130V140"></path><g class="wheel"><circle cx="50" cy="70" r="15"></circle><path d="M50 46V94M26 70H74"></path></g><path d="M50 108V116"></path></svg></span>{% endcall %}
+    <div>
+        <h1>Backup</h1>
+        <p id="news" role="status">{% if status.has_backups %}Last one: {{ status.last_backup_display }}.{% else %}The safe is empty.{% endif %}</p>
+        <button type="button" class="btn btn-amber" id="back-up">Back up now</button>
+    </div>
+</div>
 {% endblock %}
 
 {% block content %}
-
-<div class="backups-card">
-    <div class="backups-header">
-        <h2><i class="ph ph-hard-drives" class="page-icon"></i>Backups</h2>
-        <div class="header-actions">
-            <button class="btn btn-primary" onclick="createBackup()">
-                <i class="ph ph-plus" class="icon-sm icon-inline"></i> Create Backup
-            </button>
-            <a href="{{ url_for('books.index') }}" class="btn btn-secondary">
-                <i class="ph ph-arrow-left" class="icon-sm icon-inline"></i> Back
-            </a>
-        </div>
-    </div>
-    
-    <p class="page-description">
-        Backups include your reading database and all cover images.
-        {% if status.has_backups %}
-        Last backup: <strong>{{ status.last_backup_display }}</strong>
-        {% endif %}
-    </p>
-    
-    <!-- Auto-backup Settings -->
-    <h3>Auto-Backup Settings</h3>
-    <div class="backup-settings">
-        <div class="settings-row">
+<div class="parts">
+    <form class="part" id="habits">
+        <h2 class="grimoire">Habits</h2>
+        <div>
             <div class="form-group">
-                <label>Frequency</label>
-                <div class="custom-dropdown" id="frequency-dropdown">
-                    <button type="button" class="custom-dropdown-trigger" onclick="toggleDropdown('frequency-dropdown')">
-                        <span id="frequency-selected-text">{% for value, label in frequency_options %}{% if value == auto_frequency %}{{ label }}{% endif %}{% endfor %}</span>
-                        <i class="ph ph-caret-down dropdown-arrow"></i>
-                    </button>
-                    <div class="custom-dropdown-menu">
-                        {% for value, label in frequency_options %}
-                        <div class="custom-dropdown-option {% if value == auto_frequency %}selected{% endif %}" 
-                             data-value="{{ value }}" onclick="selectFrequency(this)">
-                            {{ label }}
-                        </div>
-                        {% endfor %}
-                    </div>
-                </div>
+                <p class="plainlabel">Back up</p>
+                <fieldset class="choice four">
+                    <legend class="visually-hidden">How often</legend>
+                    {% for value, label in frequency_options %}<label><input type="radio" name="frequency" value="{{ value }}"{{ ' checked' if value == auto_frequency }}>{{ label }}</label>{% endfor %}
+                </fieldset>
+                <small class="helper-text">It happens as you log out, or as Libram stops, if anything has changed</small>
             </div>
             <div class="form-group">
-                <label>Keep backups for</label>
-                <div class="custom-dropdown" id="retention-dropdown">
-                    <button type="button" class="custom-dropdown-trigger" onclick="toggleDropdown('retention-dropdown')">
-                        <span id="retention-selected-text">{% for value, label in retention_options %}{% if value == retention %}{{ label }}{% endif %}{% endfor %}</span>
-                        <i class="ph ph-caret-down dropdown-arrow"></i>
-                    </button>
-                    <div class="custom-dropdown-menu">
-                        {% for value, label in retention_options %}
-                        <div class="custom-dropdown-option {% if value == retention %}selected{% endif %}" 
-                             data-value="{{ value }}" onclick="selectRetention(this)">
-                            {{ label }}
-                        </div>
-                        {% endfor %}
-                    </div>
-                </div>
+                <p class="plainlabel">Keep each one for</p>
+                <fieldset class="choice four">
+                    <legend class="visually-hidden">How long to keep a backup</legend>
+                    {% for value, label in retention_options %}<label><input type="radio" name="retention" value="{{ value }}"{{ ' checked' if value == retention }}>{{ label }}</label>{% endfor %}
+                </fieldset>
+                <small class="helper-text">Older ones are cleared away only when a new one is made</small>
             </div>
-        </div>
-        <div class="settings-row">
             <div class="form-group">
-                <label>Backup Location</label>
-                <div class="custom-dropdown" id="location-dropdown">
-                    <button type="button" class="custom-dropdown-trigger" onclick="toggleDropdown('location-dropdown')">
-                        <span id="location-selected-text">{% if backup_location %}{% for folder in cloud_folders %}{% if folder.path == backup_location %}{{ folder.name }}{% endif %}{% endfor %}{% else %}Default (app folder){% endif %}</span>
-                        <i class="ph ph-caret-down dropdown-arrow"></i>
-                    </button>
-                    <div class="custom-dropdown-menu">
-                        <div class="custom-dropdown-option {% if not backup_location %}selected{% endif %}" 
-                             data-value="default" onclick="selectLocation(this)">
-                            Default (app folder)
-                        </div>
-                        {% for folder in cloud_folders %}
-                        <div class="custom-dropdown-option {% if backup_location == folder.path %}selected{% endif %}" 
-                             data-value="{{ folder.path }}" onclick="selectLocation(this)">
-                            {{ folder.name }}
-                        </div>
-                        {% endfor %}
-                    </div>
-                </div>
-                {% if backup_location %}
-                <p class="location-path">{{ backup_location }}</p>
-                {% endif %}
-            </div>
-        </div>
-    </div>
-    
-    <h3>Restore Points</h3>
-    <p class="section-description">Each backup is a valid restore point. Restoring will replace your database and covers.</p>
-    
-    {% if restore_points %}
-    <div class="backups-list">
-        {% for point in restore_points %}
-        <div class="backup-item {% if point.is_safety %}safety-backup{% endif %}">
-            <div class="backup-info">
-                <div class="backup-name">
-                    {{ point.display_name }}
-                    {% if point.type == 'full' %}
-                    <span class="backup-badge badge-full">Full</span>
-                    {% elif point.type == 'incremental' %}
-                    <span class="backup-badge badge-incr">Incremental</span>
-                    {% elif point.type == 'pre_restore' %}
-                    <span class="backup-badge badge-safety">Safety</span>
+                <label for="location">Where</label>
+                <select id="location" name="location">
+                    <option value="default"{{ ' selected' if not backup_location }}>In Libram's own folder</option>
+                    {% for folder in cloud_folders %}
+                    <option value="{{ folder.path }}"{{ ' selected' if folder.path == backup_location }}>{{ folder.name }}</option>
+                    {% endfor %}
+                    {# Keep a folder that cannot be seen just now, or saving another habit would lose it #}
+                    {% if backup_location and backup_location not in cloud_folders|map(attribute='path')|list %}
+                    <option value="{{ backup_location }}" selected>A folder that isn't there just now</option>
                     {% endif %}
-                </div>
-                <div class="backup-meta">
-                    {{ point.filename }}
-                    {% if point.dependent_count > 0 %}
-                    • {{ point.dependent_count }} dependent backup{{ 's' if point.dependent_count != 1 else '' }}
-                    {% endif %}
-                </div>
-            </div>
-            <div class="backup-actions">
-                <button class="btn btn-sm btn-icon btn-secondary" 
-                        onclick="confirmRestore('{{ point.id }}')" 
-                        title="Restore">
-                    <i class="ph ph-arrow-counter-clockwise"></i>
-                </button>
+                </select>
+                {% if backup_location %}<p class="where">{{ backup_location }}</p>{% endif %}
             </div>
         </div>
-        {% endfor %}
-    </div>
-    {% else %}
-    <div class="empty-state">
-        <i class="ph ph-hard-drive" class="empty-icon"></i>
-        <p>No backups yet. Create one to protect your reading history and covers.</p>
-    </div>
-    {% endif %}
-</div>
+    </form>
 
-<!-- Progress Modal -->
-<div id="progress-modal" class="modal modal-no-dismiss">
-    <div class="modal-content modal-progress">
-        <div class="progress-spinner">
-            <i class="ph ph-circle-notch ph-spin"></i>
+    <section class="part">
+        <h2 class="grimoire">In the safe</h2>
+        <div>
+            {% if restore_points %}
+            <p class="quiet">Each holds your books, covers and settings as they were that day.</p>
+            {% for point in restore_points[:6] %}{{ point_row(point) }}{% endfor %}
+            {% if restore_points|length > 6 %}
+            <details class="older">
+                <summary>Show the other {{ restore_points|length - 6 }}</summary>
+                {% for point in restore_points[6:] %}{{ point_row(point) }}{% endfor %}
+            </details>
+            {% endif %}
+            {% else %}
+            <p class="quiet">Nothing yet. A backup holds your books, covers and settings.</p>
+            {% endif %}
         </div>
-        <h3 id="progress-modal-title">Creating Backup...</h3>
-        <p id="progress-modal-text">This may take a moment for large libraries with many covers.</p>
-    </div>
+    </section>
 </div>
 
-<!-- Restore Confirmation Modal -->
-<div id="restore-modal" class="modal">
-    <div class="modal-content">
-        <h3>Restore Backup?</h3>
-        <p>This will replace your current database and cover images with the backup. A safety backup of your current state will be created first.</p>
-        <div class="modal-actions">
-            <button type="button" class="btn btn-secondary" onclick="closeModal('restore-modal')">Cancel</button>
-            <button type="button" class="btn btn-primary" onclick="doRestore()">Restore</button>
-        </div>
+<dialog id="restore-dialog" aria-labelledby="restore-title">
+    <h2 id="restore-title">Go back to <span id="restore-day"></span>?</h2>
+    <p>Your books, covers and settings will be as they were then. A safety copy of how they are now goes in the safe first.</p>
+    <div class="dialog-actions">
+        <button type="button" class="btn btn-secondary" id="restore-cancel">Stay here</button>
+        <button type="button" class="btn btn-primary" id="restore">Restore</button>
     </div>
-</div>
-
-<!-- Message Modal -->
-<div id="message-modal" class="modal">
-    <div class="modal-content">
-        <h3 id="message-modal-title">Notice</h3>
-        <p id="message-modal-text"></p>
-        <div class="modal-actions">
-            <button type="button" class="btn btn-primary" onclick="closeModal('message-modal')">OK</button>
-        </div>
-    </div>
-</div>
-
+</dialog>
+<dialog id="busy" aria-label="Restoring"><p style="margin: 0" id="busy-news" role="status">Putting everything back&hellip;</p></dialog>
 {% endblock %}
 
 {% block extra_js %}
+<script src="{{ url_for('static', filename='js/creature.js') }}"></script>
 <script src="{{ url_for('static', filename='js/backups.js') }}"></script>
 {% endblock %}

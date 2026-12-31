@@ -58,18 +58,7 @@ document.querySelectorAll('.colours').forEach(function(colours) {
 });
 
 /* About */
-function showAboutModal() {
-    document.getElementById('about-modal').style.display = 'flex';
-}
-
-function closeAboutModal() {
-    document.getElementById('about-modal').style.display = 'none';
-}
-
-document.getElementById('about-modal').addEventListener('click', function(e) {
-    if (e.target === this) closeAboutModal();
-});
-
-document.addEventListener('keydown', function(e) {
-    if (e.key === 'Escape') closeAboutModal();
-});
+const about = document.getElementById('about');
+document.getElementById('about-open').addEventListener('click', () => about.showModal());
+document.getElementById('about-close').addEventListener('click', () => about.close());
+about.addEventListener('click', e => { if (e.target === about) about.close(); });

@@ -1,178 +1,65 @@
 {% extends "base.html" %}
+{% from '_book.html' import creature, count with context %}
+{# After a mistake, `name` and `color` hold what was entered #}
+{% set shown = name if name is defined else (type.name if type else '') %}
+{% set chosen = color if color is defined else (type.color if type else colors[0].hex) %}
 
-{% block title %}{{ 'Edit' if type else 'Add' }} Book Type - Libram{% endblock %}
+{% block title %}{{ 'Edit ' ~ type.name if type else 'Add a type' }} - Libram{% endblock %}
 
-{% block extra_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/manage_types.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/add_edit_type.css') }}">
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/rooms.css') }}">{% endblock %}
+
+{% block hero %}
+<div class="room">
+    {% call creature() %}<span class="held labelled" id="label" style="background: {{ cloth(type.id if type else 3) }}; --kind: {{ chosen }}"><b>{{ shown }}</b></span>{% endcall %}
+    <div>
+        <h1>{{ type.name if type else 'A new type' }}</h1>
+        <p>{% if not type %}It has a label ready.{% elif book_count %}Worn by {{ count(book_count, 'book', 'books') }}.{% else %}No book wears this one yet.{% endif %}</p>
+    </div>
+</div>
 {% endblock %}
 
 {% block content %}
-<div class="form-card narrow">
-    <div class="form-header">
+<form method="post" class="parts">
+    {% if error %}<div class="error-box" role="alert">{{ error }}</div>{% endif %}
+    <section class="part">
+        <h2 class="grimoire">The label</h2>
         <div>
-            <h2>
-                <i class="ph ph-tag page-icon"></i>
-                {{ 'Edit' if type else 'Add' }} Book Type
-            </h2>
-            <p class="page-subtitle">Categorize your books by type</p>
-        </div>
-        <a href="{{ url_for('types.manage_types') }}" class="btn btn-secondary">
-            <i class="ph ph-arrow-left"></i> Back
-        </a>
-    </div>
-    
-    {% if error %}
-    <div class="error-box">{{ error }}</div>
-    {% endif %}
-    
-    <form method="POST" id="type-form" data-type-id="{{ type.id if type else '' }}">
-        <div class="form-group">
-            <label for="name">Type Name</label>
-            <input type="text" id="name" name="name" maxlength="9" required
-                   value="{{ type.name if type else '' }}"
-                   placeholder="Max 9 characters">
-            <small class="helper-text">
-                Keep it short for clean badge display (e.g., "Fiction", "Non-Fict", "Memoir")
-            </small>
-        </div>
-        
-        <div class="form-group">
-            <label>Colour</label>
-            <div class="color-picker">
-                {% for color in colors %}
-                <div class="color-option {% if type and type.color == color.hex %}selected{% endif %}" 
-                     data-hex="{{ color.hex }}"
-                     data-name="{{ color.name }}"
-                     data-bubble="{{ color.bubble }}">
-                    <div class="color-swatch" style="background-color: {{ color.hex }}">
-                        {{ color.name }}
-                    </div>
-                    <div class="checkmark"><i class="ph ph-check"></i></div>
-                </div>
+            <div class="form-group">
+                <label for="name">Name</label>
+                <input type="text" id="name" name="name" maxlength="9" required value="{{ shown }}" autocomplete="off"{{ ' autofocus' if not type }}>
+                <small class="helper-text">Nine letters at most, so it fits beside a title</small>
+            </div>
+            <fieldset class="palette">
+                <legend>Colour</legend>
+                {% for c in colors %}
+                <label style="--kind: {{ c.hex }}"><input type="radio" name="color" value="{{ c.hex }}"{{ ' checked' if c.hex|upper == chosen|upper }}><span>{{ c.name }}</span></label>
                 {% endfor %}
-            </div>
-            <input type="hidden" id="color" name="color" value="{{ type.color if type else '#9FCFC0' }}">
-            <input type="hidden" id="bubble_color" name="bubble_color" value="{{ type.bubble_color if type else '#E0F2EE' }}">
+            </fieldset>
         </div>
-        
-        <div class="form-actions">
+    </section>
+    <div class="form-actions">
+        {% if type and can_delete %}<button type="button" class="btn btn-danger-light" id="delete-open">Delete</button>
+        {% elif type and book_count %}<p class="small">A type can be deleted once no book wears it.</p>{% endif %}
+        <div class="actions-right">
             <a href="{{ url_for('types.manage_types') }}" class="btn btn-secondary">Cancel</a>
-            
-            <div class="action-buttons">
-                {% if type and can_delete %}
-                <button type="button" class="btn btn-danger-light" id="delete-btn">Delete Type</button>
-                {% endif %}
-                <button type="submit" class="btn btn-primary">
-                    {{ 'Save Changes' if type else 'Add Type' }}
-                </button>
-            </div>
-        </div>
-    </form>
-</div>
-
-<!-- Delete confirmation modal -->
-<div id="deleteModal" class="modal-overlay" style="display: none;">
-    <div class="modal-content">
-        <h3>Delete Book Type?</h3>
-        <p>Are you sure you want to delete "<strong>{{ type.name if type else '' }}</strong>"? This action cannot be undone.</p>
-        <div class="modal-buttons">
-            <button type="button" class="btn btn-secondary" id="cancel-delete">Cancel</button>
-            <button type="button" class="btn btn-danger" id="confirm-delete">Delete Type</button>
+            <button type="submit" class="btn btn-primary">{{ 'Save changes' if type else 'Add it' }}</button>
         </div>
     </div>
-</div>
+</form>
 
-<!-- Error Modal -->
-<div id="errorModal" class="modal-overlay" style="display: none;">
-    <div class="modal-content">
-        <h3>Cannot Delete Type</h3>
-        <p id="error-message"></p>
-        <div class="modal-buttons">
-            <button type="button" class="btn btn-primary btn-full-width" id="close-error">OK</button>
-        </div>
+{% if type and can_delete %}
+<dialog id="delete-dialog" aria-labelledby="delete-title">
+    <h2 id="delete-title">Delete "{{ type.name }}"?</h2>
+    <p id="delete-news" role="status">No book wears it, so none will miss it.</p>
+    <div class="dialog-actions">
+        <button type="button" class="btn btn-secondary" id="delete-cancel">Keep it</button>
+        <button type="button" class="btn btn-danger" id="delete" data-url="{{ url_for('types.delete_type', type_id=type.id) }}" data-after="{{ url_for('types.manage_types') }}">Delete</button>
     </div>
-</div>
+</dialog>
+{% endif %}
 {% endblock %}
 
 {% block extra_js %}
-<script>
-// Color picker
-document.querySelectorAll('.color-option').forEach(option => {
-    option.addEventListener('click', function() {
-        // Remove selected from all
-        document.querySelectorAll('.color-option').forEach(o => o.classList.remove('selected'));
-        // Add selected to clicked
-        this.classList.add('selected');
-        // Update hidden inputs
-        document.getElementById('color').value = this.dataset.hex;
-        document.getElementById('bubble_color').value = this.dataset.bubble;
-    });
-    
-    // If no type yet, select the first one by default
-    {% if not type %}
-    if (!document.querySelector('.color-option.selected')) {
-        document.querySelector('.color-option').classList.add('selected');
-    }
-    {% endif %}
-});
-
-// Delete functionality
-const deleteBtn = document.getElementById('delete-btn');
-const deleteModal = document.getElementById('deleteModal');
-const cancelDelete = document.getElementById('cancel-delete');
-const confirmDelete = document.getElementById('confirm-delete');
-const errorModal = document.getElementById('errorModal');
-const errorMessage = document.getElementById('error-message');
-const closeError = document.getElementById('close-error');
-
-if (deleteBtn) {
-    deleteBtn.addEventListener('click', function() {
-        deleteModal.style.display = 'flex';
-    });
-}
-
-if (cancelDelete) {
-    cancelDelete.addEventListener('click', function() {
-        deleteModal.style.display = 'none';
-    });
-}
-
-if (confirmDelete) {
-    confirmDelete.addEventListener('click', async function() {
-        const typeId = document.getElementById('type-form').dataset.typeId;
-        try {
-            const response = await fetch(`/types/${typeId}/delete`, { method: 'POST' });
-            const data = await response.json();
-            
-            if (data.success) {
-                window.location.href = '{{ url_for("types.manage_types") }}';
-            } else {
-                deleteModal.style.display = 'none';
-                errorMessage.textContent = data.error || 'Failed to delete type';
-                errorModal.style.display = 'flex';
-            }
-        } catch (err) {
-            deleteModal.style.display = 'none';
-            errorMessage.textContent = 'Error deleting type';
-            errorModal.style.display = 'flex';
-        }
-    });
-}
-
-if (closeError) {
-    closeError.addEventListener('click', function() {
-        errorModal.style.display = 'none';
-    });
-}
-
-// Close modals on backdrop click
-document.querySelectorAll('.modal-overlay').forEach(modal => {
-    modal.addEventListener('click', function(e) {
-        if (e.target === this) {
-            this.style.display = 'none';
-        }
-    });
-});
-</script>
+<script src="{{ url_for('static', filename='js/creature.js') }}"></script>
+<script src="{{ url_for('static', filename='js/types.js') }}"></script>
 {% endblock %}

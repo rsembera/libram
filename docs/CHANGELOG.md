@@ -11,8 +11,12 @@ The refresh of December 30, with real data put out of harm's way and a new form 
 ### Changed
 - **The add and edit form.** The creature holds the book you are describing: its title appears on the cloth cover as you type, and cover art takes its place when there is some. The ISBN comes first, since it fills in the rest, and what the lookup found is said beside it, not in a pop-up. Types are tags to tap, and one can be taken off again (None). Pauses and other days off are folded away until wanted. The button says what it will do: put it on the shelf, start reading, add to the timeline.
 - The creature also looks at the field you are typing in.
+- **Book types, Settings, Backup, Export and Change password** look like the rest. The creature holds something different in each: ribbons in your types' colours, a card with the sun or the moon, a safe, the file you are about to get, a lock. (After the 2.0 release.)
+- Book types shows how many books wear each type. Backups have a Restore button that names the day, and all but the latest six are folded away.
 
 ### Fixes
+- Settings did not show which of day, night or match device was chosen.
+- A second book type with the same name is refused without losing what was typed.
 - **Covers are shown whole, in their own proportions.** They were cropped to one shape, and on a book's page stretched to the height of the text beside them.
 - **Starting Libram on another database could delete every cover.** At startup it removes covers that no book uses, and it asked whichever database it was started on, even one set with `LIBRAM_DB_PATH` for a try-out. It now does this only for the covers folder's own database, and never when that database has no books.
 - A backup entry with a blank folder in the manifest was looked for, and could be deleted, in whatever folder Libram had been started from. It now means the backups folder.

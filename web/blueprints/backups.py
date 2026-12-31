@@ -15,16 +15,16 @@ backups_bp = Blueprint('backups', __name__)
 
 # Frequency and retention options for UI
 FREQUENCY_OPTIONS = [
-    ('startup', 'Every Session'),
+    ('startup', 'Every session'),
     ('daily', 'Daily'),
     ('weekly', 'Weekly'),
-    ('manual', 'Manual Only'),
+    ('manual', 'By hand'),
 ]
 
 RETENTION_OPTIONS = [
-    ('1_month', '1 Month'),
-    ('6_months', '6 Months'),
-    ('1_year', '1 Year'),
+    ('1_month', '1 month'),
+    ('6_months', '6 months'),
+    ('1_year', '1 year'),
     ('forever', 'Forever'),
 ]
 

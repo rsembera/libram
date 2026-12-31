@@ -1,179 +1,81 @@
 {% extends "base.html" %}
+{% from '_book.html' import creature with context %}
 
 {% block title %}Export - Libram{% endblock %}
 
 {% block extra_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/pickers.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/export.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/rooms.css') }}">
 {% endblock %}
 
-{% block extra_js %}
-<script src="{{ url_for('static', filename='js/pickers.js') }}"></script>
+{% block hero %}
+<div class="room">
+    {% call creature() %}<span class="held sheet">
+        <svg class="table" viewBox="0 0 100 150"><path d="M16 44H84M16 64H84M16 84H84M16 104H84M16 124H84M16 44V124M38 44V124M62 44V124M84 44V124M16 27H56"></path></svg>
+        <svg class="prose" viewBox="0 0 100 150"><path d="M25 24L21 44M35 24L31 44M18 30H38M17 38H37M48 34H82M18 62H82M18 76H70M18 90H78M18 112H82M18 126H58"></path></svg>
+    </span>{% endcall %}
+    <div>
+        <h1>Export</h1>
+        <p id="export-news" role="status">A copy of your reading, to take with you.</p>
+    </div>
+</div>
 {% endblock %}
 
 {% block content %}
+<form method="post" action="{{ url_for('exports.download') }}" class="parts" id="export-form">
+    <section class="part">
+        <h2 class="grimoire">What it's for</h2>
+        <div>
+            <fieldset class="pick">
+                <legend class="visually-hidden">Format</legend>
+                <label><input type="radio" name="format" value="csv" data-submit="Download the spreadsheet" checked><b>Counting</b><span>A CSV file, for any spreadsheet</span></label>
+                <label><input type="radio" name="format" value="markdown" data-submit="Download the text"><b>Reading</b><span>A Markdown file, plain text you can share</span></label>
+            </fieldset>
+            <fieldset class="choice md-style" id="md-style" hidden>
+                <legend class="visually-hidden">Style of the text</legend>
+                <label><input type="radio" name="md_style" value="compact" checked>A list, with notes</label>
+                <label><input type="radio" name="md_style" value="detailed">Tables</label>
+            </fieldset>
+        </div>
+    </section>
 
-<div class="export-container">
-    <div class="export-card">
-        <h1>Export Books</h1>
-        <p class="export-subtitle">Download your reading history</p>
-        
-        <form method="post" action="{{ url_for('exports.download') }}" class="export-form">
-            
-            <!-- Date Range -->
-            <div class="form-section">
-                <h2>Date Range</h2>
-                <p class="section-help">Leave blank to export all books</p>
-                
-                <div class="date-range-row">
-                    <div class="form-group">
-                        <label>From</label>
-                        <div id="date-from-picker"></div>
-                        <input type="hidden" name="date_from" id="date-from-value">
-                    </div>
-                    <span class="date-range-sep">to</span>
-                    <div class="form-group">
-                        <label>To</label>
-                        <div id="date-to-picker"></div>
-                        <input type="hidden" name="date_to" id="date-to-value">
-                    </div>
+    <section class="part">
+        <h2 class="grimoire">Which books</h2>
+        <div>
+            <div class="form-row">
+                <div class="form-group">
+                    <p class="plainlabel">Begun from</p>
+                    <div id="date-from-picker"></div>
+                    <input type="hidden" name="date_from" id="date-from-value">
+                </div>
+                <div class="form-group">
+                    <p class="plainlabel">Until</p>
+                    <div id="date-to-picker"></div>
+                    <input type="hidden" name="date_to" id="date-to-value">
                 </div>
             </div>
-            
-            <!-- Shelf -->
-            <div class="form-section">
-                <label class="checkbox-label"><input type="checkbox" name="include_shelf" value="1" checked> Include the shelf</label>
-                <p class="section-help">Books on the shelf have no dates, so a date range leaves them out</p>
-            </div>
-            
-            <!-- Format -->
-            <div class="form-section">
-                <h2>Format</h2>
-                <input type="hidden" name="format" id="format-value" value="csv">
-                
-                <div class="format-options">
-                    <div class="format-card selected" data-format="csv" onclick="selectFormat('csv')">
-                        <i class="ph ph-file-csv"></i>
-                        <div class="format-info">
-                            <span class="format-name">CSV</span>
-                            <span class="format-desc">Spreadsheet compatible</span>
-                        </div>
-                    </div>
-                    
-                    <div class="format-card" data-format="markdown" onclick="selectFormat('markdown')">
-                        <i class="ph ph-file-text"></i>
-                        <div class="format-info">
-                            <span class="format-name">Markdown</span>
-                            <span class="format-desc">Readable, shareable</span>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            
-            <!-- Markdown Style (only visible when Markdown selected) -->
-            <div class="form-section markdown-style-section" id="markdown-style-section" style="display: none;">
-                <h2>Markdown Style</h2>
-                <input type="hidden" name="md_style" id="md-style-value" value="compact">
-                
-                <div class="format-options">
-                    <div class="format-card selected" data-mdstyle="compact" onclick="selectMdStyle('compact')">
-                        <i class="ph ph-list"></i>
-                        <div class="format-info">
-                            <span class="format-name">Compact</span>
-                            <span class="format-desc">Grouped list with notes</span>
-                        </div>
-                    </div>
-                    
-                    <div class="format-card" data-mdstyle="detailed" onclick="selectMdStyle('detailed')">
-                        <i class="ph ph-table"></i>
-                        <div class="format-info">
-                            <span class="format-name">Detailed</span>
-                            <span class="format-desc">Table format</span>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            
-            <!-- Order -->
-            <div class="form-section">
-                <h2>Order</h2>
-                <input type="hidden" name="order" id="order-value" value="newest">
-                
-                <div class="format-options">
-                    <div class="format-card selected" data-order="newest" onclick="selectOrder('newest')">
-                        <i class="ph ph-sort-descending"></i>
-                        <div class="format-info">
-                            <span class="format-name">Newest First</span>
-                            <span class="format-desc">Reverse chronological</span>
-                        </div>
-                    </div>
-                    
-                    <div class="format-card" data-order="oldest" onclick="selectOrder('oldest')">
-                        <i class="ph ph-sort-ascending"></i>
-                        <div class="format-info">
-                            <span class="format-name">Oldest First</span>
-                            <span class="format-desc">Chronological</span>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            
-            <!-- Actions -->
-            <div class="export-actions">
-                <a href="{{ url_for('books.index') }}" class="btn btn-secondary">Cancel</a>
-                <button type="submit" class="btn btn-primary">
-                    <i class="ph ph-download-simple"></i>
-                    Export
-                </button>
-            </div>
-            
-        </form>
-    </div>
-</div>
+            <label class="checkbox-label"><input type="checkbox" name="include_shelf" id="include-shelf" value="1" checked> Bring the shelf too</label>
+            <p class="small" id="shelf-note" hidden>Books on the shelf have no dates, so a range of dates leaves them behind.</p>
+        </div>
+    </section>
 
-<script>
-function selectFormat(value) {
-    document.getElementById('format-value').value = value;
-    document.querySelectorAll('[data-format]').forEach(function(card) {
-        card.classList.toggle('selected', card.dataset.format === value);
-    });
-    // Show/hide markdown style section
-    document.getElementById('markdown-style-section').style.display = (value === 'markdown') ? 'block' : 'none';
-}
+    <section class="part">
+        <h2 class="grimoire">In what order</h2>
+        <div>
+            <fieldset class="choice">
+                <legend class="visually-hidden">Order</legend>
+                <label><input type="radio" name="order" value="newest" checked>Newest first</label>
+                <label><input type="radio" name="order" value="oldest">Oldest first</label>
+            </fieldset>
+        </div>
+    </section>
 
-function selectOrder(value) {
-    document.getElementById('order-value').value = value;
-    document.querySelectorAll('[data-order]').forEach(function(card) {
-        card.classList.toggle('selected', card.dataset.order === value);
-    });
-}
+    <div class="form-actions"><div class="actions-right"><button type="submit" class="btn btn-primary" id="submit">Download the spreadsheet</button></div></div>
+</form>
+{% endblock %}
 
-function selectMdStyle(value) {
-    document.getElementById('md-style-value').value = value;
-    document.querySelectorAll('[data-mdstyle]').forEach(function(card) {
-        card.classList.toggle('selected', card.dataset.mdstyle === value);
-    });
-}
-
-document.addEventListener('DOMContentLoaded', function() {
-    // From date picker
-    initDatePicker('date-from-picker', {
-        placeholder: 'All time',
-        allowClear: true,
-        onSelect: function(date) {
-            document.getElementById('date-from-value').value = date ? formatDateForServer(date) : '';
-        }
-    });
-    
-    // To date picker
-    initDatePicker('date-to-picker', {
-        placeholder: 'Present',
-        allowClear: true,
-        onSelect: function(date) {
-            document.getElementById('date-to-value').value = date ? formatDateForServer(date) : '';
-        }
-    });
-});
-</script>
-
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/creature.js') }}"></script>
+<script src="{{ url_for('static', filename='js/pickers.js') }}"></script>
+<script src="{{ url_for('static', filename='js/export.js') }}"></script>
 {% endblock %}
