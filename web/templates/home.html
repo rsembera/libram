@@ -23,13 +23,14 @@
 {% block hero %}
 <div class="hero">
     <section class="open-books" aria-label="Reading now">
-        {% for book in reading %}
+        {# The latest picked up is held up large; the others are in the column beside it #}
+        {% for book in reading[:1] %}
         <article class="now">
             <div class="now-main">
-                {% if loop.first %}{{ creature(book) }}{% else %}{{ cover(book, titled=true) }}{% endif %}
+                {{ creature(book) }}
                 <div class="now-text">
-                    <p class="now-label">{{ 'Reading now' if loop.first else 'Also reading' }}</p>
-                    <h{{ 1 if loop.first else 2 }} style="--long: {{ longest_word(book.title) }}"><a href="{{ url_for('books.view_book', book_id=book.id) }}">{{ book.title }}</a></h{{ 1 if loop.first else 2 }}>
+                    <p class="now-label">Reading now</p>
+                    <h1 style="--long: {{ longest_word(book.title) }}"><a href="{{ url_for('books.view_book', book_id=book.id) }}">{{ book.title }}</a></h1>
                     {% if book.author %}<p class="now-author">{{ book.author }}</p>{% endif %}
                     <p class="now-line">Day {{ book.days_so_far }}, begun {{ book.date_begun_date|short_date(today) }}</p>
                     <div class="now-actions wide-actions">{{ finish_button(book, 'btn btn-amber') }}{{ move('pause_book', book, 'Pause', 'btn btn-band') }}</div>
@@ -45,8 +46,25 @@
         {% endfor %}
     </section>
 
+    {% if paused or reading|length > 1 %}
+    <div class="set-aside">
+    {% if reading|length > 1 %}
+    <section aria-label="Also reading">
+        <h2>Also reading</h2>
+        {% for book in reading[1:] %}
+        <article>
+            {{ cover(book) }}
+            <div>
+                <h3 class="booktitle"><a href="{{ url_for('books.view_book', book_id=book.id) }}">{{ book.title }}</a></h3>
+                <p>Day {{ book.days_so_far }}, begun {{ book.date_begun_date|short_date(today) }}</p>
+                <div class="textbtns">{{ finish_button(book, 'textbtn strong') }}{{ move('pause_book', book, 'Pause', 'textbtn') }}</div>
+            </div>
+        </article>
+        {% endfor %}
+    </section>
+    {% endif %}
     {% if paused %}
-    <section class="set-aside" aria-label="Paused">
+    <section aria-label="Paused">
         <h2>Paused</h2>
         {% for book in paused %}
         <article>
@@ -59,6 +77,8 @@
         </article>
         {% endfor %}
     </section>
+    {% endif %}
+    </div>
     {% endif %}
 </div>
 {% endblock %}
