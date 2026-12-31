@@ -8,7 +8,6 @@ from __future__ import annotations
 import os
 import secrets
 import time
-from datetime import datetime
 from pathlib import Path
 from flask import Flask, g, request, session, jsonify, send_from_directory
 from flask.sessions import SecureCookieSessionInterface
@@ -17,6 +16,30 @@ from core.database import Database
 
 # App root is parent of 'web' directory
 APP_ROOT = Path(__file__).parent.parent
+
+
+# Cloth bindings. All dark enough for the pale gold lettering.
+CLOTH_COLOURS = ('#7A3B4E', '#3E4F6B', '#8A4B22', '#2F6470', '#4A4A52', '#3F6B4A',
+                 '#6A4C7D', '#355C7D', '#5B3A3A', '#7E5310', '#2B6660')
+
+EMBLEMS = (
+    # the sigil from Libram's own cover
+    'M12 4v17M12 5C20 1 21 12 12 12M6 18.5a6 4 0 1 0 12 0a6 4 0 1 0 -12 0',
+    # an eye
+    'M2 12C6 5.5 18 5.5 22 12C18 18.5 6 18.5 2 12ZM12 8.5a3.5 3.5 0 1 0 .01 0',
+    # a star
+    'M12 2C12.6 9 15 11.4 22 12C15 12.6 12.6 15 12 22C11.4 15 9 12.6 2 12C9 11.4 11.4 9 12 2Z',
+    # the moon
+    'M16 3A9.5 9.5 0 1 0 21 16A8 8 0 0 1 16 3Z',
+    # the sun
+    'M12 7a5 5 0 1 0 .01 0M12 1v3M12 20v3M1 12h3M20 12h3',
+    # a spiral
+    'M12 12c0-2 3-2 3 .5c0 3.5-6 3.5-6-.5c0-5 9-5 9 .8c0 6.5-12 6.5-12-.8c0-4 2.5-7 6-7.5',
+    # waves
+    'M2 8c3-4 5 4 8 0s5 4 8 0s3 0 4 0M2 14c3-4 5 4 8 0s5 4 8 0s3 0 4 0',
+    # a mountain under a star
+    'M2 20L9 7L13 14L16 9L22 20ZM16 3a1.6 1.6 0 1 0 .01 0',
+)
 
 
 def _get_or_create_secret_key() -> str:
@@ -77,41 +100,37 @@ def create_app() -> Flask:
     )
     
     # Register template filters
-    @app.template_filter('timestamp_to_date')
-    def timestamp_to_date(timestamp):
-        """Convert Unix timestamp to formatted date string."""
-        if not timestamp:
+    @app.template_filter('short_date')
+    def short_date(day, near=None):
+        """A date as 'Jan 5', with the year unless it is the same as `near`'s."""
+        if not day:
             return ''
-        try:
-            dt = datetime.fromtimestamp(timestamp)
-            return dt.strftime('%b %d, %Y')
-        except (ValueError, TypeError, OSError):
-            return ''
+        text = f'{day:%b} {day.day}'
+        return text if near and near.year == day.year else f'{text}, {day.year}'
     
-    @app.template_filter('timestamp_to_short_date')
-    def timestamp_to_short_date(timestamp):
-        """Convert Unix timestamp to short date (Jan 15)."""
-        if not timestamp:
-            return ''
-        try:
-            dt = datetime.fromtimestamp(timestamp)
-            return dt.strftime('%b %d')
-        except (ValueError, TypeError, OSError):
-            return ''
+    # Books without cover art get a cloth binding stamped with an emblem,
+    # picked by id so a book always looks the same
+    @app.template_global('cloth')
+    def cloth(book_id):
+        """The colour of a cloth cover."""
+        return CLOTH_COLOURS[(book_id or 0) % len(CLOTH_COLOURS)]
     
-    @app.template_filter('rating_star')
-    def rating_star(rating):
-        """Convert rating number to star display."""
-        rating_map = {
-            0: ('☆', 'none'),      # No rating
-            1: ('★', 'black'),     # Black
-            2: ('★', 'bronze'),    # Bronze
-            3: ('★', 'silver'),    # Silver
-            4: ('★', 'gold'),      # Gold
-            5: ('★', 'green'),     # Green
-        }
-        star, css_class = rating_map.get(rating, ('☆', 'none'))
-        return f'<span class="rating-star rating-{css_class}">{star}</span>'
+    @app.template_global('emblem')
+    def emblem(book_id):
+        """The outline stamped on a cloth cover (24 x 24)."""
+        return EMBLEMS[(book_id or 0) % len(EMBLEMS)]
+    
+    @app.template_global('has_cover')
+    def has_cover(book):
+        """Whether a book has cover art, and the file is really there."""
+        name = book.get('cover_filename')
+        return bool(name) and (APP_ROOT / 'covers' / Path(name).name).is_file()
+    
+    @app.template_global('longest_word')
+    def longest_word(title):
+        """Letters in a title's longest word. The stylesheet shrinks a big
+        title until that word fits its space, so words are not broken."""
+        return max((len(word) for word in (title or '').split()), default=1)
     
     # Database connection management
     def get_db():
@@ -141,11 +160,9 @@ def create_app() -> Flask:
     
     # Context processor to inject theme settings into all templates
     theme_defaults = {
-        'theme': 'ink',
-        'background_style': '',
+        'theme': 'auto',
         'font_style': 'lexend',
         'font_size': 's',
-        'border_style': 'accent',
         'rating_5_color': '',
         'rating_1_color': '',
         'rating_5_name': 'Green',
@@ -154,11 +171,15 @@ def create_app() -> Flask:
     
     @app.context_processor
     def inject_theme_settings():
-        """Inject theme, background_style, font_style, font_size, border_style, and rating colors into all templates."""
+        """Inject theme, font_style, font_size, and rating colors into all templates."""
         try:
-            return get_db().get_settings(theme_defaults)
+            settings = get_db().get_settings(theme_defaults)
         except Exception:
             return dict(theme_defaults)
+        # A theme from before there were only day and night follows the device
+        if settings['theme'] not in ('day', 'night'):
+            settings['theme'] = 'auto'
+        return settings
     
     # Register blueprints
     from web.blueprints.auth import auth_bp

@@ -1,0 +1,80 @@
+{# Pieces for showing a book, shared by the home page and the book page. #}
+
+{# The outline or art of a cover. `titled` puts the title on a cloth one. #}
+{% macro cover(book, titled=false, full=false, style='') -%}
+{% if has_cover(book) -%}
+<span class="cover"{% if style %} style="{{ style }}"{% endif %}><img src="{{ url_for('covers.serve_cover' if full else 'covers.serve_thumb', filename=book.cover_filename) }}" alt="" loading="lazy" decoding="async"></span>
+{%- else -%}
+<span class="cover cloth{{ ' titled' if titled }}" aria-hidden="true" style="background: {{ cloth(book.id) }};{{ style }}">{% if titled %}<span style="--long: {{ longest_word(book.title) }}">{{ book.title }}</span>{% endif %}<svg viewBox="0 0 24 24"><path d="{{ emblem(book.id) }}"></path></svg></span>
+{%- endif %}
+{%- endmacro %}
+
+{% macro star(rating, label='') -%}
+<svg class="ratingstar rating-{{ rating }}" viewBox="0 0 24 24"{% if label %} role="img" aria-label="{{ label }}"{% else %} aria-hidden="true"{% endif %}><path d="M12 2C12.8 8.6 15.4 11.2 22 12C15.4 12.8 12.8 15.4 12 22C11.2 15.4 8.6 12.8 2 12C8.6 11.2 11.2 8.6 12 2Z"></path></svg>
+{%- endmacro %}
+
+{# "3 days", "1 day" #}
+{% macro count(n, one, many) -%}
+{{ '{:,}'.format(n) }} {{ one if n == 1 else many }}
+{%- endmacro %}
+
+{# A button that moves a book along (start, pause, resume). #}
+{% macro move(endpoint, book, label, cls, origin='home') -%}
+<form method="post" action="{{ url_for('books.' ~ endpoint, book_id=book.id) }}">
+    <input type="hidden" name="from" value="{{ origin }}">
+    <button type="submit" class="{{ cls }}">{{ label }}</button>
+</form>
+{%- endmacro %}
+
+{# Buttons that open a dialog first (see _moves.html). #}
+{% macro finish_button(book, cls, origin='home') -%}
+<button type="button" class="{{ cls }}" data-dialog="finish-dialog" data-action="{{ url_for('books.finish_book', book_id=book.id) }}" data-from="{{ origin }}" data-title="{{ book.title }}" data-begun="{{ book.date_begun_date }}" data-pages="{{ book.pages or '' }}">Finish</button>
+{%- endmacro %}
+
+{% macro shelve_button(book, cls, origin='home') -%}
+<button type="button" class="{{ cls }}" data-dialog="shelve-dialog" data-action="{{ url_for('books.shelve_book', book_id=book.id) }}" data-from="{{ origin }}" data-title="{{ book.title }}">Back to shelf</button>
+{%- endmacro %}
+
+{# Five stars and none, as radio buttons. #}
+{% macro rating_choice(names, chosen=0) -%}
+<fieldset class="ratings">
+    <legend>Rating</legend>
+    {% for n in (5, 4, 3, 2, 1) %}
+    <label><input type="radio" name="rating" value="{{ n }}"{{ ' checked' if chosen == n }}>{{ star(n) }}{{ names[n] }}</label>
+    {% endfor %}
+    <label><input type="radio" name="rating" value="0"{{ ' checked' if not chosen }}>No rating</label>
+</fieldset>
+{%- endmacro %}
+
+{# ---------------------------------------------------------------------------
+   The creature from the About box, minus the teeth. It holds the book being
+   read, its eye follows the pointer (creature.js), and it sleeps when nothing
+   is open. Drawn on a 300 x 300 grid; the cover sits between two layers so
+   the tentacles wrap round it.
+   --------------------------------------------------------------------------- #}
+{% macro eye(asleep=false) -%}
+<defs><linearGradient id="eye-ring" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8A4BE0"></stop><stop offset=".55" stop-color="#E8389A"></stop><stop offset="1" stop-color="#FF9A2E"></stop></linearGradient></defs>
+<circle cx="150" cy="54" r="43" fill="#1B0F33" stroke="url(#eye-ring)" stroke-width="8"></circle>
+{% if asleep -%}
+<circle cx="150" cy="54" r="39.5" fill="#6A35B8"></circle><path d="M118 60C130 72 170 72 182 60" stroke="#1B0F33" stroke-width="4" stroke-linecap="round"></path>
+{%- else -%}
+<g class="pupil"><circle cx="150" cy="50" r="29" fill="#1F8FD0"></circle><circle cx="150" cy="50" r="21" fill="#2B1457"></circle><circle cx="150" cy="50" r="14" fill="#FFF1D6"></circle><circle cx="150" cy="50" r="6.5" fill="#12091F"></circle></g>
+{%- endif %}
+{%- endmacro %}
+
+{% macro creature(book) -%}
+<div class="creature">
+    <svg viewBox="0 0 300 300" aria-hidden="true">
+        {% for flip in ('', 'matrix(-1 0 0 1 300 0)') %}
+        <g transform="{{ flip }}"><path stroke="#7B45CF" d="M150 130C70 150 74 96 38 104C12 110 18 142 38 134"></path><path stroke="#2A9FD6" d="M150 190C70 214 72 160 32 172C4 182 14 214 34 204"></path><path stroke="#7B45CF" d="M150 240C76 268 74 226 36 240C10 252 20 282 42 272"></path></g>
+        {% endfor %}
+        {{ eye() }}
+    </svg>
+    {{ cover(book, titled=true, full=true) }}
+    <svg viewBox="0 0 300 300" aria-hidden="true">
+        {% for flip in ('', 'matrix(-1 0 0 1 300 0)') %}
+        <g transform="{{ flip }}"><path stroke="#2A9FD6" d="M56 214C74 196 96 204 108 218"></path><path stroke="#7B45CF" d="M58 268C76 254 92 258 102 272"></path></g>
+        {% endfor %}
+    </svg>
+</div>
+{%- endmacro %}

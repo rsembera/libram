@@ -1,327 +1,124 @@
 /* ============================================
-   LIBRAM THEME SYSTEM
-   Six distinct reading atmospheres
+   LIBRAM: DAY AND NIGHT
+   One look with two lights. data-theme on <html> is 'day', 'night', or
+   'auto', which follows the device. The night palette is written twice (for
+   'auto' after dark, and for 'night'); keep the two the same.
    ============================================ */
 
-/* Default Theme - Ink (clean off-white, dark text, minimal accents) */
 :root {
-    --bg-page: #e8e4e0;
-    
-    --bg-card: #f5f3f0;
-    --bg-card-alt: #ebe8e4;
-    --bg-card-hover: #e0dcd8;
-    
-    --bg-card-1: #f0ebe6;
-    --bg-card-2: #e8e2dc;
-    --bg-card-3: #e0dad4;
-    
-    --text-primary: #1a1a1a;
-    --text-secondary: #404040;
-    --text-muted: #707070;
-    --text-on-accent: #f5f3f0;
-    
-    --accent-primary: #2a2a2a;
-    --accent-hover: #1a1a1a;
-    --accent-light: #d0ccc8;
-    
-    --border-color: #c8c4c0;
-    --card-border: #404040;
-    --card-border-vibrant: #8b4513;
-    --divider-color: #a0a0a0;
-    --chart-grid: #d0ccc8;
-    --shadow-color: rgba(0,0,0,0.1);
-    
-    --btn-primary-bg: #2a2a2a;
-    --btn-primary-text: #f5f3f0;
-    --btn-secondary-bg: #e0dcd8;
-    --btn-secondary-text: #1a1a1a;
-    
-    --chart-bar: #404040;
-    --chart-bar-alt: #808080;
-    --chart-empty: #ddd8d4;
-    
-    --book-row-even: #f5f3f0;
-    --book-row-odd: #efebe8;
-    --book-row-hover: #e4e0dc;
-    --year-header-bg: #e8e4e0;
-    
-    --rating-5-star: #10B981;
+    color-scheme: light;
+
+    /* The page */
+    --page: #EAF2ED;
+    --surface: #FBFDFC;
+    --raised: #D6E4DD;
+    --chosen: #FBFDFC;
+    --ink: #16211D;
+    --muted: #4A5E57;
+    --rule: #D3E0D9;
+    --link: #17493D;
+    --field: #A9BDB4;
+    --plank: #8A5A34;
+    --shadow: rgba(18, 63, 53, 0.14);
+    --star-edge: transparent;
+
+    /* The band across the top: dark green, day and night */
+    --band: #123F35;
+    --band-raised: #24594B;
+    --band-line: #1F5546;
+    --band-ink: #EAF5EF;
+    --band-muted: #B9D3C9;
+
+    /* The creature's colours, from the logo */
+    --amber: #F2A33A;
+    --amber-ink: #1E1204;
+    --amber-text: #FFC36E;
+    --violet: #7B45CF;
+    --blue: #2A9FD6;
+    --pink: #E8499F;
+
+    /* Danger is for destructive things only */
+    --danger: #A33030;
+    --danger-wash: #FBE4E1;
+    --ok-wash: #D9F0E3;
+
+    --chart: #1F6B58;
+    --chart-alt: #7B45CF;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root[data-theme="auto"] {
+        color-scheme: dark;
+        --page: #0B1614;
+        --surface: #12211D;
+        --raised: #1E322C;
+        --chosen: #35574C;
+        --ink: #E6EFEA;
+        --muted: #9DB3AA;
+        --rule: #22362F;
+        --link: #8FD6BF;
+        --field: #48645A;
+        --plank: #6B4527;
+        --shadow: rgba(0, 0, 0, 0.4);
+        --star-edge: rgba(230, 239, 234, 0.55);
+        --band: #0F342C;
+        --danger: #F09A8E;
+        --danger-wash: #3A1A18;
+        --ok-wash: #16382B;
+        --chart: #4FB596;
+        --chart-alt: #A980F0;
+    }
+}
+
+:root[data-theme="night"] {
+    color-scheme: dark;
+    --page: #0B1614;
+    --surface: #12211D;
+    --raised: #1E322C;
+    --chosen: #35574C;
+    --ink: #E6EFEA;
+    --muted: #9DB3AA;
+    --rule: #22362F;
+    --link: #8FD6BF;
+    --field: #48645A;
+    --plank: #6B4527;
+    --shadow: rgba(0, 0, 0, 0.4);
+    --star-edge: rgba(230, 239, 234, 0.55);
+    --band: #0F342C;
+    --danger: #F09A8E;
+    --danger-wash: #3A1A18;
+    --ok-wash: #16382B;
+    --chart: #4FB596;
+    --chart-alt: #A980F0;
+}
+
+/* The names the older pages (backups, export, types, the date picker) use */
+:root {
+    --bg-page: var(--page);
+    --bg-secondary: var(--page);
+    --bg-tertiary: var(--raised);
+    --bg-hover: var(--raised);
+    --bg-card: var(--surface);
+    --bg-card-alt: var(--raised);
+    --bg-card-hover: var(--raised);
+    --text-primary: var(--ink);
+    --text-secondary: var(--ink);
+    --text-muted: var(--muted);
+    --text-on-accent: var(--page);
+    --accent-primary: var(--link);
+    --accent-hover: var(--link);
+    --accent-light: var(--raised);
+    --accent-color: var(--link);
+    --border-color: var(--rule);
+    --card-border: var(--rule);
+    --divider-color: var(--rule);
+    --chart-grid: var(--rule);
+    --chart-empty: var(--raised);
+    --chart-bar: var(--chart);
+    --chart-bar-alt: var(--chart-alt);
+    --shadow-color: var(--shadow);
+    --year-header-bg: var(--raised);
+    --color-danger: var(--danger);
+    --rating-5-star: #14A06F;
     --rating-1-star: #1F2937;
-    
-    /* Danger button colors (light theme) */
-    --color-danger: #a03030;
-    --color-danger-hover: #802020;
-    --btn-danger-light-bg: #fde8e8;
-    --btn-danger-light-text: #a03030;
-    --btn-danger-light-border: transparent;
-    --btn-danger-light-hover-bg: #f8d0d0;
-    --btn-danger-light-hover-text: #802020;
-}
-
-/* Slate - cool grays, muted blue accent */
-[data-theme="slate"] {
-    --bg-page: #e0e4e8;
-    
-    --bg-card: #f0f2f4;
-    --bg-card-alt: #e8eaee;
-    --bg-card-hover: #dce0e4;
-    
-    --bg-card-1: #e8ecf0;
-    --bg-card-2: #e0e4ea;
-    --bg-card-3: #d8dce4;
-    
-    --text-primary: #1a1e24;
-    --text-secondary: #404850;
-    --text-muted: #687078;
-    --text-on-accent: #f0f2f4;
-    
-    --accent-primary: #4a6080;
-    --accent-hover: #3a5070;
-    --accent-light: #c8d0d8;
-    
-    --border-color: #c0c8d0;
-    --card-border: #4a6080;
-    --card-border-vibrant: #806040;
-    --divider-color: #98a0a8;
-    --chart-grid: #c8d0d8;
-    --shadow-color: rgba(0,0,0,0.1);
-    
-    --btn-primary-bg: #4a6080;
-    --btn-primary-text: #f0f2f4;
-    --btn-secondary-bg: #dce0e6;
-    --btn-secondary-text: #1a1e24;
-    
-    --chart-bar: #4a6080;
-    --chart-bar-alt: #708090;
-    --chart-empty: #d8dce0;
-    
-    --book-row-even: #f0f2f4;
-    --book-row-odd: #e8ecf0;
-    --book-row-hover: #e0e4ea;
-    --year-header-bg: #e0e4e8;
-    
-    /* Danger button colors (light theme) */
-    --color-danger: #904040;
-    --color-danger-hover: #703030;
-    --btn-danger-light-bg: #fde8e8;
-    --btn-danger-light-text: #904040;
-    --btn-danger-light-border: transparent;
-    --btn-danger-light-hover-bg: #f8d0d0;
-    --btn-danger-light-hover-text: #703030;
-}
-
-/* Parchment - warm cream/tan, brown text, subtle gold accents */
-[data-theme="parchment"] {
-    --bg-page: #e8e0d0;
-    
-    --bg-card: #f8f4ec;
-    --bg-card-alt: #f0ebe0;
-    --bg-card-hover: #e8e0d4;
-    
-    --bg-card-1: #f4ece0;
-    --bg-card-2: #ece4d4;
-    --bg-card-3: #e4dcc8;
-    
-    --text-primary: #2c2416;
-    --text-secondary: #504030;
-    --text-muted: #787060;
-    --text-on-accent: #f8f4ec;
-    
-    --accent-primary: #8b7355;
-    --accent-hover: #705840;
-    --accent-light: #d8d0c0;
-    
-    --border-color: #d0c8b8;
-    --card-border: #8b7355;
-    --card-border-vibrant: #b8860b;
-    --divider-color: #a89878;
-    --chart-grid: #d8d0c0;
-    --shadow-color: rgba(60,40,20,0.1);
-    
-    --btn-primary-bg: #8b7355;
-    --btn-primary-text: #f8f4ec;
-    --btn-secondary-bg: #e8e0d4;
-    --btn-secondary-text: #2c2416;
-    
-    --chart-bar: #8b7355;
-    --chart-bar-alt: #a89060;
-    --chart-empty: #e0d8c8;
-    
-    --book-row-even: #f8f4ec;
-    --book-row-odd: #f0ebe0;
-    --book-row-hover: #e8e0d4;
-    --year-header-bg: #e8e0d0;
-    
-    /* Danger button colors (light theme) */
-    --color-danger: #8b4030;
-    --color-danger-hover: #703020;
-    --btn-danger-light-bg: #fce8e4;
-    --btn-danger-light-text: #8b4030;
-    --btn-danger-light-border: transparent;
-    --btn-danger-light-hover-bg: #f8d4cc;
-    --btn-danger-light-hover-text: #703020;
-}
-
-/* Witching Hour - dark blue/purple - horror/gothic */
-[data-theme="witching-hour"] {
-    --bg-page: #101220;
-    
-    --bg-card: #1c1e2a;
-    --bg-card-alt: #22243a;
-    --bg-card-hover: #2a2c44;
-    
-    --bg-card-1: #242640;
-    --bg-card-2: #282a48;
-    --bg-card-3: #2c2e50;
-    
-    --text-primary: #e8e6f0;
-    --text-secondary: #a8a4b8;
-    --text-muted: #707088;
-    --text-on-accent: #ffffff;
-    
-    --accent-primary: #7080c0;
-    --accent-hover: #8898d8;
-    --accent-light: #4a5080;
-    
-    --border-color: #3a3c58;
-    --card-border: #6878b0;
-    --card-border-vibrant: #c0a040;
-    --divider-color: #6070a8;
-    --chart-grid: #383a50;
-    --shadow-color: rgba(0,0,0,0.5);
-    
-    --btn-primary-bg: #7080c0;
-    --btn-primary-text: #ffffff;
-    --btn-secondary-bg: #2c2e48;
-    --btn-secondary-text: #e8e6f0;
-    
-    --chart-bar: #7080c0;
-    --chart-bar-alt: #50a898;
-    --chart-empty: #2a2c44;
-    
-    --book-row-even: #1c1e2a;
-    --book-row-odd: #202234;
-    --book-row-hover: #282a40;
-    --year-header-bg: #242640;
-    
-    /* Danger button (outlined for dark themes) */
-    --color-danger: #c06080;
-    --color-danger-hover: #a04060;
-    --btn-danger-light-bg: transparent;
-    --btn-danger-light-text: #c06080;
-    --btn-danger-light-border: #c06080;
-    --btn-danger-light-hover-bg: #c06080;
-    --btn-danger-light-hover-text: white;
-}
-
-/* Crimson Veil - Deep blacks with blood red - dark romance/gothic */
-[data-theme="crimson-veil"] {
-    --bg-page: #0a0608;
-    
-    --bg-card: #1a1214;
-    --bg-card-alt: #221a1c;
-    --bg-card-hover: #2a2024;
-    
-    --bg-card-1: #241418;
-    --bg-card-2: #2a181c;
-    --bg-card-3: #301c20;
-    
-    --text-primary: #f0e8ea;
-    --text-secondary: #b8a0a8;
-    --text-muted: #887078;
-    --text-on-accent: #ffffff;
-    
-    --accent-primary: #a03050;
-    --accent-hover: #c04068;
-    --accent-light: #602038;
-    
-    --border-color: #3a2830;
-    --card-border: #802040;
-    --card-border-vibrant: #40a0a0;
-    --divider-color: #903050;
-    --chart-grid: #382830;
-    --shadow-color: rgba(0,0,0,0.5);
-    
-    --btn-primary-bg: #a03050;
-    --btn-primary-text: #ffffff;
-    --btn-secondary-bg: #2a1820;
-    --btn-secondary-text: #f0e8ea;
-    
-    --chart-bar: #a03050;
-    --chart-bar-alt: #50a898;
-    --chart-empty: #2a2024;
-    
-    --book-row-even: #1a1214;
-    --book-row-odd: #1e1618;
-    --book-row-hover: #281c20;
-    --year-header-bg: #241418;
-    
-    /* Danger button (outlined for dark themes) */
-    --color-danger: #c04060;
-    --color-danger-hover: #a03050;
-    --btn-danger-light-bg: transparent;
-    --btn-danger-light-text: #c04060;
-    --btn-danger-light-border: #c04060;
-    --btn-danger-light-hover-bg: #c04060;
-    --btn-danger-light-hover-text: white;
-}
-
-/* Terminal - Green on black - classic CRT */
-[data-theme="terminal"] {
-    --bg-page: #0a0a0a;
-    
-    --bg-card: #0f0f0f;
-    --bg-card-alt: #141414;
-    --bg-card-hover: #1a1a1a;
-    
-    --bg-card-1: #101410;
-    --bg-card-2: #121812;
-    --bg-card-3: #141c14;
-    
-    --text-primary: #33ff33;
-    --text-secondary: #28cc28;
-    --text-muted: #1a801a;
-    --text-on-accent: #0a0a0a;
-    
-    --accent-primary: #33ff33;
-    --accent-hover: #66ff66;
-    --accent-light: #145014;
-    
-    --border-color: #1a401a;
-    --card-border: #28cc28;
-    --card-border-vibrant: #ff6633;
-    --divider-color: #28cc28;
-    --chart-grid: #1a401a;
-    --shadow-color: rgba(0,0,0,0.5);
-    
-    --btn-primary-bg: #28cc28;
-    --btn-primary-text: #0a0a0a;
-    --btn-secondary-bg: #1a281a;
-    --btn-secondary-text: #33ff33;
-    
-    --chart-bar: #33ff33;
-    --chart-bar-alt: #33ccff;
-    --chart-empty: #1a1a1a;
-    
-    --book-row-even: #0f0f0f;
-    --book-row-odd: #121412;
-    --book-row-hover: #1a201a;
-    --year-header-bg: #101410;
-    
-    /* Danger button (outlined for dark themes) */
-    --color-danger: #33ff33;
-    --color-danger-hover: #66ff66;
-    --btn-danger-light-bg: transparent;
-    --btn-danger-light-text: #33ff33;
-    --btn-danger-light-border: #33ff33;
-    --btn-danger-light-hover-bg: #33ff33;
-    --btn-danger-light-hover-text: #0a0a0a;
-}
-
-/* ============================================
-   VIBRANT BORDER STYLE
-   Complementary colors for borders when enabled
-   ============================================ */
-[data-border-style="vibrant"] {
-    --card-border: var(--card-border-vibrant);
 }

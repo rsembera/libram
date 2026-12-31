@@ -4,6 +4,36 @@ All notable changes to Libram, organized by date.
 
 ---
 
+## December 30, 2026 — The shelf, pausing, and a new look
+
+The version before this one is kept as Libram Classic, in a folder of its own.
+
+### New
+- **The shelf.** Books you own and have not started. Only a title is needed. A book gets its all-time and yearly numbers when it is started, not when it is bought. "Back to shelf" wipes a started book's dates, pauses, rating and numbers; its notes and cover stay.
+- **Pause and Resume.** A paused book keeps its place in the timeline and its numbers. Libram records the dates and leaves the days off out of the day count and the pages per day. Pauses can be added, corrected or backdated on the edit form. The old count of days paused is kept, as "Other Days Paused".
+- **Start, Pause, Resume and Finish are buttons**, on the home page and on a book's own page. Finish asks for the day and a rating, or how far you got if you are giving up.
+- **A page for each book**, with its cover, where it stands, and the notes. Editing is a button on it.
+- **A Stats page** with the totals and all five charts.
+- Search also looks in subtitles and notes, and at the shelf.
+- Exports can include the shelf, and the CSV has two new columns at the end: Status and Pauses.
+
+### Changed
+- The home page opens on what you are reading, then the shelf, then the timeline. One layout that adapts to phone, tablet and desktop replaces Detailed and Compact.
+- Day and night replace the six themes. A database that had one of the old themes follows the device.
+- The newest year that has books is the one shown open. It used to be the calendar year, so on January 1 every year was closed.
+- Pages per month skips the days a book was paused, where the dates are known.
+- A book needs its page count once it is finished, not before. Author and type are optional.
+
+### Removed
+- The draggable cards, border styles, and background images. Uploaded backgrounds are still included in backups.
+
+### Implementation
+- The books table is rebuilt once, to allow books with no start date (SQLite cannot drop NOT NULL). A copy of the database is left beside it first, as `libram.db.before-shelf-<date>`. **Libram Classic cannot use an upgraded database.**
+- New `pauses` table. A book's status is worked out from its dates and pauses, never stored.
+- `test_shelf_and_pauses.py`.
+
+---
+
 ## December 27, 2026 — A manifest found in a backup folder is checked before it is used
 
 ### Security

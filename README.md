@@ -9,14 +9,15 @@ A clean, self-hosted web app to track your reading history. Designed for persona
 ## Features
 
 - **Track your reading** — Log books with title, subtitle, author, pages, dates, and ratings
+- **A shelf** — Enter books as you buy them, and start them when you're ready
+- **Pause** — Set a book aside without finishing it; the days off don't count against your pace
 - **Automatic calculations** — Days to complete, pages per day
 - **Year-over-year tracking** — Books grouped by year with dual numbering (all-time + yearly)
 - **Book types** — Categorize books (Fiction, Non-Fiction, or custom types)
 - **Cover art** — Fetch covers and book info via ISBN from Open Library, or upload your own
-- **Multiple views** — Detailed (horizontal cards) and Compact (stacked) layouts
-- **Dashboard stats** — Draggable info cards with reading charts
-- **6 color themes** — Ink, Slate, Parchment, Witching Hour, Crimson Veil, Terminal
-- **Custom backgrounds** — Solid colors or upload your own images
+- **Stats** — Totals and five charts on a page of their own
+- **Day and night** — Follows your device, or stays as you set it
+- **A resident creature** — It holds what you're reading, and sleeps when you're not
 - **DNF tracking** — Mark books as "Did Not Finish" with pages completed
 - **Fortune bar** — Daily quotes with optional sun/moon astrology signs
 - **Export** — CSV or Markdown with date range filtering
@@ -71,12 +72,9 @@ On first launch, you'll be prompted to create a password. This protects access t
 
 ### Adding Books
 
-1. Click **Add Book** from the main view
-2. Fill in title, author, pages
-3. Optionally add ISBN (auto-fills title, author, pages, and cover), or upload a cover
-4. Set the date you began reading
-5. When finished, add the completion date
-6. Add a rating and notes if desired
+1. Click **Add book**, and choose Shelf, Reading now or Already read
+2. Enter the ISBN to fill in the title, author, pages and cover, or type them in (only the title is required)
+3. Press **Start reading** when you take a book off the shelf, **Pause** if you set it aside, and **Finish** when you're done
 
 ### Year Assignment and Stats
 

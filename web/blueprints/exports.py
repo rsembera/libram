@@ -47,11 +47,8 @@ def download():
         except ValueError:
             pass
     
-    # Get all books and filter by date range
-    books_by_year = db.get_books_by_year()
-    all_books = []
-    for year, books in books_by_year.items():
-        all_books.extend(books)
+    # Get all started books and filter by date range
+    all_books = db.get_all_books()
     
     # Sort by date begun, then by all_time_number for stable ordering
     reverse_order = (order == 'newest')
@@ -70,11 +67,28 @@ def download():
                 filtered.append(book)
         all_books = filtered
     
+    # The shelf has no dates, so a date range leaves it out
+    shelf = []
+    if request.form.get('include_shelf') == '1' and not (from_date or to_date):
+        shelf = db.get_shelf()
+        if not reverse_order:
+            shelf.reverse()
+    
     # Generate export
     if export_format == 'markdown':
-        return generate_markdown(all_books, from_date, to_date, order, md_style)
+        return generate_markdown(all_books, from_date, to_date, order, md_style, shelf)
     else:
-        return generate_csv(all_books)
+        return generate_csv(all_books + shelf)
+
+
+# How each status reads in an export
+STATUS_NAMES = {
+    'shelf': 'On the shelf',
+    'reading': 'Reading',
+    'paused': 'Paused',
+    'finished': 'Finished',
+    'abandoned': 'Did not finish',
+}
 
 
 def _csv_safe(value):
@@ -94,7 +108,7 @@ def _pages_read(book) -> int:
     if DNF, nothing while still in progress (same rule as the dashboard)."""
     if book['did_not_finish']:
         return book.get('pages_completed') or 0
-    return book['pages'] if book['date_finished'] else 0
+    return (book['pages'] or 0) if book['date_finished'] else 0
 
 
 def _group_by_year(books, order):
@@ -134,7 +148,7 @@ def generate_csv(books):
     writer.writerow([
         'All-Time #', 'Year #', 'Title', 'Subtitle', 'Author', 'Pages',
         'Date Begun', 'Date Finished', 'Days', 'Days Paused', 'Pages/Day',
-        'Rating', 'Did Not Finish', 'Pages Completed', 'Type', 'Notes'
+        'Rating', 'Did Not Finish', 'Pages Completed', 'Type', 'Notes', 'Status', 'Pauses'
     ])
     
     # Data rows
@@ -160,13 +174,15 @@ def generate_csv(books):
             book['date_begun_date'].strftime('%Y-%m-%d') if book['date_begun_date'] else '',
             book['date_finished_date'].strftime('%Y-%m-%d') if book['date_finished_date'] else '',
             book['total_days'] or '',
-            book.get('days_paused', 0) or '',
+            book['paused_days'] or '',
             book['pages_per_day'] or '',
             rating,
             'Yes' if book['did_not_finish'] else '',
             pages_completed,
             _csv_safe(book.get('type_name', '') or ''),
-            _csv_safe(book['notes'])
+            _csv_safe(book['notes']),
+            STATUS_NAMES[book['status']],
+            '; '.join(f"{p['from']} to {p['to'] or ''}".rstrip() for p in book['pauses'])
         ])
     
     # Create response
@@ -180,7 +196,7 @@ def generate_csv(books):
     )
 
 
-def generate_markdown(books, from_date=None, to_date=None, order='newest', style='compact'):
+def generate_markdown(books, from_date=None, to_date=None, order='newest', style='compact', shelf=()):
     """Generate Markdown export."""
     lines = []
     
@@ -207,9 +223,20 @@ def generate_markdown(books, from_date=None, to_date=None, order='newest', style
     lines.append('')
     
     if style == 'detailed':
-        return generate_markdown_detailed(books, lines, order)
+        generate_markdown_detailed(books, lines, order)
     else:
-        return generate_markdown_compact(books, lines, order)
+        generate_markdown_compact(books, lines, order)
+    
+    if shelf:
+        lines += ['## On the shelf', '']
+        for book in shelf:
+            line = f'- **{book["title"]}**'
+            if book['author']:
+                line += f', {book["author"]}'
+            lines.append(line)
+        lines.append('')
+    
+    return _markdown_response(lines)
 
 
 def generate_markdown_compact(books, lines, order):
@@ -235,10 +262,9 @@ def generate_markdown_compact(books, lines, order):
                 lines.append(f'  *{book["subtitle"]}*')
             
             # Author and type
-            author_line = f'  {book["author"]}'
-            if book.get('type_name'):
-                author_line += f' · {book["type_name"]}'
-            lines.append(author_line)
+            author_line = ' · '.join(filter(None, [book['author'], book.get('type_name')]))
+            if author_line:
+                lines.append(f'  {author_line}')
             
             # Stats line
             stats = []
@@ -253,8 +279,8 @@ def generate_markdown_compact(books, lines, order):
             # Days and pace
             if book['total_days']:
                 days_str = f'{book["total_days"]} days'
-                if book.get('days_paused'):
-                    days_str += f' ({book["days_paused"]} paused)'
+                if book['paused_days']:
+                    days_str += f' ({book["paused_days"]} paused)'
                 stats.append(days_str)
                 
                 if book['pages_per_day']:
@@ -271,6 +297,8 @@ def generate_markdown_compact(books, lines, order):
                 else:
                     date_str = f'Started {book["date_begun_date"].strftime("%b %d, %Y")}'
                 stats.append(date_str)
+                if book['status'] == 'paused':
+                    stats.append('Paused')
             
             lines.append(f'  {" · ".join(stats)}')
             
@@ -283,8 +311,6 @@ def generate_markdown_compact(books, lines, order):
             lines.append('')
         
         lines.append('')
-    
-    return _markdown_response(lines)
 
 
 def generate_markdown_detailed(books, lines, order):
@@ -337,5 +363,3 @@ def generate_markdown_detailed(books, lines, order):
         
         lines.append('')
         lines.append('')
-    
-    return _markdown_response(lines)

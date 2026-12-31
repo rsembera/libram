@@ -1,8 +1,9 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="{{ theme or 'ink' }}" data-border-style="{{ border_style or 'accent' }}" class="font-size-{{ font_size or 's' }}"{% if rating_5_color or rating_1_color %} style="{% if rating_5_color %}--rating-5-star: {{ rating_5_color }};{% endif %}{% if rating_1_color %}--rating-1-star: {{ rating_1_color }};{% endif %}"{% endif %}>
+<html lang="en" data-theme="{{ theme or 'auto' }}" class="font-size-{{ font_size or 's' }}"{% if rating_5_color or rating_1_color %} style="{% if rating_5_color %}--rating-5-star: {{ rating_5_color }};{% endif %}{% if rating_1_color %}--rating-1-star: {{ rating_1_color }};{% endif %}"{% endif %}>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#123F35">
     <title>{% block title %}Libram{% endblock %}</title>
     
 {% include '_favicons.html' %}
@@ -16,11 +17,74 @@
     <!-- Shared CSS (includes local fonts) -->
     <link rel="stylesheet" href="{{ url_for('static', filename='css/shared.css') }}">
     
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/libram.css') }}">
+    
     {% block extra_css %}{% endblock %}
 </head>
-<body class="font-{{ font_style or 'lexend' }}"{% if background_style and background_style.startswith('user:') %} style="background-image: url('/static/user_backgrounds/{{ background_style[5:] }}'); background-size: cover; background-position: center; background-attachment: fixed;"{% endif %}>
+<body class="font-{{ font_style or 'lexend' }}">
     
+    <header class="band">
+        {% block sky %}{% endblock %}
+        <div class="band-inner">
+            <div class="topbar">
+                <a class="wordmark" href="{{ url_for('books.index') }}">Libram</a>
+                <nav class="topnav" aria-label="Main">
+                    <a href="{{ url_for('books.index') }}"{% if request.endpoint == 'books.index' %} aria-current="page"{% endif %}>Books</a>
+                    <a href="{{ url_for('books.stats') }}"{% if request.endpoint == 'books.stats' %} aria-current="page"{% endif %}>Stats</a>
+                </nav>
+                <form class="search{{ ' open' if search }}" id="search" role="search" action="{{ url_for('books.index') }}">
+                    <i class="ph ph-magnifying-glass" aria-hidden="true"></i>
+                    <input type="search" name="search" value="{{ search or '' }}" aria-label="Search titles, authors and notes" placeholder="Search" autocomplete="off">
+                </form>
+                <button type="button" class="iconbtn search-open" id="search-open" aria-label="Search" aria-controls="search"><i class="ph ph-magnifying-glass"></i></button>
+                <a class="btn addbook" href="{{ url_for('books.add_book') }}">Add book</a>
+                <a class="iconbtn addicon" href="{{ url_for('books.add_book') }}" aria-label="Add book"><i class="ph ph-plus"></i></a>
+                <details class="menu" id="menu">
+                    <summary class="iconbtn" aria-label="Menu"><i class="ph ph-list"></i></summary>
+                    <nav class="menu-list" aria-label="More">
+                        <a class="menu-stats" href="{{ url_for('books.stats') }}"><i class="ph ph-chart-bar"></i>Stats</a>
+                        <a href="{{ url_for('types.manage_types') }}"><i class="ph ph-tag"></i>Book types</a>
+                        <a href="{{ url_for('settings.settings_page') }}"><i class="ph ph-sliders-horizontal"></i>Settings</a>
+                        <a href="{{ url_for('backups.backups_page') }}"><i class="ph ph-hard-drives"></i>Backup</a>
+                        <a href="{{ url_for('exports.export_page') }}"><i class="ph ph-download-simple"></i>Export</a>
+                        <a href="{{ url_for('auth.logout') }}" id="logout"><i class="ph ph-sign-out"></i>Log out</a>
+                    </nav>
+                </details>
+            </div>
+            {% block hero %}{% endblock %}
+        </div>
+    </header>
+    
+    {% block before_page %}{% endblock %}
+    <main class="page">
     {% block content %}{% endblock %}
+    </main>
+    
+    <dialog id="logout-dialog" class="logout-note" aria-label="Logging out"><p style="margin: 0">Logging out, and backing up if it's time&hellip;</p></dialog>
+    <script>
+    (function() {
+        const menu = document.getElementById('menu');
+        document.addEventListener('click', function(e) {
+            if (menu.open && !menu.contains(e.target)) menu.open = false;
+        });
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape' && menu.open) { menu.open = false; menu.querySelector('summary').focus(); }
+        });
+        document.getElementById('search-open').addEventListener('click', function() {
+            const search = document.getElementById('search');
+            if (search.classList.toggle('open')) search.querySelector('input').focus();
+        });
+        // Logging out can take a moment when a backup is due. (Not when the
+        // book form is about to ask about unsaved changes.)
+        document.getElementById('logout').addEventListener('click', function(e) {
+            setTimeout(function() {
+                if (!e.defaultPrevented) { menu.open = false; document.getElementById('logout-dialog').showModal(); }
+            }, 150);
+        });
+        // Coming back with the browser's Back button
+        window.addEventListener('pageshow', function() { document.getElementById('logout-dialog').close(); });
+    })();
+    </script>
     
     <!-- Timeout Warning Overlay -->
     <div id="timeout-warning-overlay" class="timeout-overlay" style="display: none;">
@@ -155,7 +219,7 @@
             
             // Hide all page content
             document.body.innerHTML = '';
-            document.body.style.background = 'var(--bg-primary, #1a1a2e)';
+            document.body.style.background = 'var(--page)';
             document.body.style.margin = '0';
             document.body.style.padding = '0';
             document.body.style.minHeight = '100vh';
@@ -165,11 +229,11 @@
             
             // Show expired modal
             const container = document.createElement('div');
-            container.style.cssText = 'background: var(--bg-card, #252540); padding: 2rem; border-radius: 1rem; box-shadow: 0 4px 20px rgba(0,0,0,0.3); text-align: center; max-width: 350px; border: 1px solid var(--border-color, #3a3a5c);';
+            container.style.cssText = 'background: var(--surface); padding: 2rem; border-radius: 1rem; box-shadow: 0 4px 20px rgba(0,0,0,0.3); text-align: center; max-width: 350px; ';
             container.innerHTML = `
-                <h2 style="color: var(--text-primary, #e0e0e0); margin: 0 0 0.75rem 0; font-size: 1.375rem; font-weight: 600;">Session Expired</h2>
-                <p style="color: var(--text-secondary, #a0a0b0); margin: 0 0 1.5rem 0; font-size: 0.9375rem;">Your session has expired due to inactivity.</p>
-                <button onclick="window.location.href='/login'" style="padding: 0.75rem 1.5rem; background: var(--accent, #6366f1); color: white; border: none; border-radius: 0.5rem; font-size: 0.9375rem; font-weight: 600; cursor: pointer; width: 100%;">
+                <h2 style="color: var(--ink); margin: 0 0 0.75rem 0; font-size: 1.375rem; font-weight: 600;">Session Expired</h2>
+                <p style="color: var(--muted); margin: 0 0 1.5rem 0; font-size: 0.9375rem;">Your session has expired due to inactivity.</p>
+                <button onclick="window.location.href='/login'" style="padding: 0.75rem 1.5rem; background: #17493D; color: #EAF5EF; border: none; border-radius: 0.5rem; font-size: 0.9375rem; font-weight: 600; cursor: pointer; width: 100%;">
                     Log In
                 </button>
             `;

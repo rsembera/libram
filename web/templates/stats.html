@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+
+{% block title %}Stats - Libram{% endblock %}
+
+{% block content %}
+<h1 class="grimoire">Stats</h1>
+<dl class="totals">
+    <div><dt>pages in {{ current_year }}</dt><dd>{{ '{:,}'.format(stats.pages_this_year) }}</dd></div>
+    <div><dt>pages in all</dt><dd>{{ '{:,}'.format(stats.total_pages) }}</dd></div>
+    <div><dt>books begun in {{ current_year }}</dt><dd>{{ stats.books_this_year }}</dd></div>
+    <div><dt>days to finish a book, on average</dt><dd>{{ stats.avg_days_to_finish }}</dd></div>
+</dl>
+<div class="charts">
+    <section class="chart"><h2>Pages per month</h2><div class="chart-box" data-chart="pagesmonth"></div></section>
+    <section class="chart"><h2>Books finished per month</h2><div class="chart-box" data-chart="books"></div></section>
+    <section class="chart"><h2>Average pages a day, by month finished</h2><div class="chart-box" data-chart="pages"></div></section>
+    <section class="chart"><h2>Books by type</h2><div class="chart-box" data-chart="types"></div></section>
+    <section class="chart"><h2>Books by rating</h2><div class="chart-box" data-chart="ratings"></div></section>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/stats.js') }}"></script>
+{% endblock %}

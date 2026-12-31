@@ -1,0 +1,40 @@
+{# The two moves that ask something first. Opened by the data-dialog buttons
+   in _book.html; moves.js fills in which book. #}
+{% from '_book.html' import rating_choice %}
+
+<dialog id="finish-dialog" aria-labelledby="finish-title">
+    <form method="post">
+        <input type="hidden" name="from" value="home">
+        <h2 id="finish-title">Finished <span data-title></span>?</h2>
+        <div class="form-group">
+            <label for="finish-on">Finished on</label>
+            <input type="date" id="finish-on" name="on" value="{{ today }}" required>
+        </div>
+        <div class="form-group" data-needs-pages>
+            <label for="finish-pages">How many pages is it?</label>
+            <input type="number" id="finish-pages" name="pages" min="1" inputmode="numeric">
+        </div>
+        <div class="form-group">{{ rating_choice(rating_names) }}</div>
+        <label class="checkbox-label"><input type="checkbox" name="did_not_finish" value="1"> I'm giving up on this one</label>
+        <div class="form-group" data-gave-up hidden>
+            <label for="finish-read">Pages read</label>
+            <input type="number" id="finish-read" name="pages_completed" min="0" inputmode="numeric">
+        </div>
+        <div class="dialog-actions">
+            <button type="button" class="btn btn-secondary" data-close>Cancel</button>
+            <button type="submit" class="btn btn-primary">Finish</button>
+        </div>
+    </form>
+</dialog>
+
+<dialog id="shelve-dialog" aria-labelledby="shelve-title">
+    <form method="post">
+        <input type="hidden" name="from" value="home">
+        <h2 id="shelve-title">Put <span data-title></span> back on the shelf?</h2>
+        <p>Its dates, pauses, rating and number are wiped, as if you had never started it. Your notes stay.</p>
+        <div class="dialog-actions">
+            <button type="button" class="btn btn-secondary" data-close>Cancel</button>
+            <button type="submit" class="btn btn-primary">Back to shelf</button>
+        </div>
+    </form>
+</dialog>

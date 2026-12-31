@@ -209,7 +209,7 @@
 
 .badge-full {
     background: var(--accent-primary);
-    color: white;
+    color: var(--page);
 }
 
 .badge-incr {
@@ -219,13 +219,13 @@
 }
 
 .badge-safety {
-    background: #F59E0B;
-    color: white;
+    background: var(--amber);
+    color: var(--amber-ink);
 }
 
 /* Safety backup styling */
 .backup-item.safety-backup {
-    border-left: 3px solid #F59E0B;
+    background: var(--raised);
 }
 
 .section-description {
@@ -235,7 +235,7 @@
 }
 
 .warning-text {
-    color: #DC2626;
+    color: var(--danger);
     font-size: 0.875rem;
     margin-top: 0.5rem;
 }

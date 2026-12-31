@@ -105,17 +105,31 @@
     to { transform: rotate(360deg); }
 }
 
-/* Rating stars */
-.rating-star {
-    font-size: 1rem;
-    margin-right: 0.25rem;
+/* Pauses: a row of two dates each */
+.pause {
+    display: grid;
+    grid-template-columns: 1fr 1fr auto;
+    align-items: end;
+    gap: 0.625rem;
+    margin-bottom: 0.625rem;
 }
-.rating-none { color: #9CA3AF; }
-.rating-black { color: var(--rating-1-star, #1F2937); }
-.rating-bronze { color: #B8860B; }
-.rating-silver { color: #9CA3AF; }
-.rating-gold { color: #F59E0B; }
-.rating-green { color: var(--rating-5-star, #10B981); }
+
+.form-group .pause label {
+    margin: 0;
+    min-width: 0;
+    font-weight: 400;
+    color: var(--muted);
+}
+
+.pause input[type="date"] {
+    min-width: 0;
+    height: 44px;
+    padding: 0 0.625rem;
+}
+
+.pages-read {
+    margin: 0.5rem 0 0;
+}
 
 /* Type dropdown placeholder */
 .type-placeholder {
@@ -124,17 +138,6 @@
 }
 
 
-/* Disabled dropdown styling */
-.custom-dropdown.disabled {
-    opacity: 0.6;
-    pointer-events: none;
-}
-
-.custom-dropdown.disabled .custom-dropdown-trigger {
-    cursor: not-allowed;
-    background: var(--bg-card-alt);
-}
-
 /* ============================================
    RESPONSIVE
    ============================================ */
@@ -142,7 +145,7 @@
     .form-card {
         max-width: 100%;
         margin: 0;
-        padding: 1rem;
+        padding: 1.25rem;
     }
     
     /* Cover section - stack vertically */
@@ -160,28 +163,57 @@
     .cover-controls {
         width: 100%;
         align-items: stretch;
+        gap: 0.625rem;
+        text-align: left;
+    }
+    
+    .cover-controls .form-group {
+        margin: 0;
     }
     
     .isbn-row {
-        flex-direction: column;
+        flex-wrap: wrap;
     }
     
-    .isbn-row button {
-        width: 100%;
+    .isbn-row input {
+        flex-basis: 100%;
     }
     
-    .upload-row {
-        flex-direction: column;
+    .isbn-row .btn,
+    .upload-row .btn {
+        flex: 1;
     }
     
     .or-divider {
         display: none;
     }
+    
+    /* Two dates a row, and Remove under them */
+    .pause {
+        grid-template-columns: 1fr 1fr;
+        padding-bottom: 0.625rem;
+        border-bottom: 1px solid var(--rule);
+    }
+    
+    .pause .btn {
+        grid-column: 1 / -1;
+        width: 100%;
+    }
+    
+    .form-actions {
+        flex-wrap: wrap;
+        gap: 0.75rem;
+    }
+    
+    .form-actions .btn {
+        white-space: nowrap;
+        padding: 0 1rem;
+    }
 }
 
 @media (max-width: 480px) {
     .form-card {
-        padding: 0.75rem;
+        padding: 1.125rem;
     }
     
     .cover-preview {

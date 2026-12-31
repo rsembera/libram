@@ -22,7 +22,7 @@ libram/
 │   ├── app.py               # Flask app factory, config, context processors
 │   ├── blueprints/          # Route handlers (7 blueprints)
 │   ├── static/              # CSS, JS, fonts, images
-│   └── templates/           # Jinja2 templates (11 files)
+│   └── templates/           # Jinja2 templates (names starting with _ are shared pieces)
 ├── data/                    # Runtime data (gitignored)
 │   ├── libram.db            # SQLite database (WAL mode)
 │   └── .secret_key          # Auto-generated Flask secret key
@@ -51,20 +51,20 @@ Browser → Waitress → Flask
 ### auth (`/login`, `/logout`, `/setup`, `/change-password`)
 Authentication and session management. Login sets `session['logged_in']` and `session['last_activity']`. The `before_request` handler in `app.py` enforces timeout.
 
-### books (`/`, `/book/new`, `/book/<id>`)
-Main view and book CRUD. The index route handles search, view mode, and assembles year groups. Also serves three chart API endpoints (`/api/books-per-month`, `/api/pages-per-day-by-month`, `/api/books-by-type`).
+### books (`/`, `/stats`, `/book/new`, `/book/<id>`, `/book/<id>/edit`)
+The home page (reading now, shelf, timeline), the Stats page and its five chart endpoints (`/api/...`), a page for each book, and the add/edit form. Moving a book along is a POST each: `/book/<id>/start`, `pause`, `resume`, `finish`, `shelve`. A move that makes no sense from where the book is changes nothing.
 
 ### covers (`/covers/`)
 Cover image management. Routes: `serve_cover` (full-size), `serve_thumb` (thumbnail with fallback), `upload`, `search` (Open Library ISBN lookup), `delete`. Thumbnails generated on upload/search via `core/thumbnails.py`.
 
 ### settings (`/settings/`)
-Theme, font, background, rating colors, astrology toggle, border style, card order, session timeout. Each setting has its own POST API endpoint with input validation against allowlists.
+Day/night, font, text size, rating colors, astrology toggle, session timeout. Each setting has its own POST API endpoint with input validation against allowlists.
 
 ### types (`/types`)
 Book type CRUD. Types have name (9 char max), color, and bubble_color. Deletion blocked if books are assigned to the type.
 
 ### exports (`/export/`)
-CSV and Markdown export with date range filtering and sort order. Markdown supports compact (list) and detailed (table) styles.
+CSV and Markdown export with date range filtering and sort order, with or without the shelf. Markdown supports compact (list) and detailed (table) styles.
 
 ### backups (`/backups/`)
 Backup/restore with auto-backup on logout/shutdown. Supports cloud folder detection (iCloud, Dropbox, Google Drive, OneDrive). Calendar-based scheduling: Every Session, Daily, Weekly, or Manual. WAL checkpoint before every backup copy.
@@ -80,7 +80,20 @@ Backup/restore with auto-backup on logout/shutdown. Supports cloud folder detect
 - Foreign keys enabled via PRAGMA
 
 ### Schema
-Three tables: `books`, `book_types`, `settings`. All timestamps stored as Unix integers. Schema created in `database.py` `_init_db()` with `CREATE TABLE IF NOT EXISTS`.
+Four tables: `books`, `pauses`, `book_types`, `settings`. Book dates are Unix integers (local midnight); pause dates are ISO text. Schema created in `database.py` `_run_migrations()` with `CREATE TABLE IF NOT EXISTS`; `_migrate_books_for_shelf()` rebuilds a books table from before the shelf.
+
+### Where a book is
+`status` is derived in `_row_to_book()`, never stored, so it cannot disagree with the dates:
+
+| Status | When |
+|--------|------|
+| `shelf` | no `date_begun` |
+| `abandoned` | `did_not_finish` |
+| `finished` | has `date_finished` |
+| `paused` | has a pause with no `resumed_on` |
+| `reading` | anything else |
+
+`get_all_books()` returns started books only; `get_shelf()` returns the rest.
 
 ### Password Storage
 Format: `pbkdf2:600000:<salt_hex>:<hash_hex>`
@@ -90,20 +103,13 @@ Format: `pbkdf2:600000:<salt_hex>:<hash_hex>`
 
 ---
 
-## Theming System
+## Day and Night
 
-Six themes defined in `themes.css` using CSS custom properties on `[data-theme]` selectors:
+`themes.css` holds one set of colours for day and one for night, as CSS custom properties. `data-theme` on `<html>` is `auto` (follows the device), `day` or `night`. The night set is written twice, once inside the media query; keep the two the same. The block at the end of the file maps the names the older stylesheets use onto the current ones.
 
-| Theme | Type | Description |
-|-------|------|-------------|
-| Ink | Light | Default, clean dark text on light background |
-| Slate | Light | Cool gray tones |
-| Parchment | Light | Warm ivory/cream |
-| Witching Hour | Dark | Blue/purple, gothic |
-| Crimson Veil | Dark | Black with blood red |
-| Terminal | Dark | Green on black, CRT monochrome |
+`libram.css` is the band across the top, the home page, the book page, dialogs and stats. It is written for phones first, with breakpoints at 640px and 960px. `shared.css` has the fonts, buttons and forms; the remaining stylesheets belong to one page each.
 
-The context processor in `app.py` injects theme settings into every template. Theme selection stored in `settings` table.
+The creature is an SVG macro in `templates/_book.html`, drawn in two layers with the cover between them. `creature.js` moves its pupil and keeps still under `prefers-reduced-motion`.
 
 ---
 
@@ -116,7 +122,7 @@ The context processor in `app.py` injects theme settings into every template. Th
 - **Graceful degradation**: if Pillow unavailable, `/covers/thumb/<file>` falls back to original
 - **Cleanup**: `delete_thumbnail()` called whenever a cover is removed
 
-Compact view `<img>` tags use `/covers/thumb/` route; lightbox onclick uses `/covers/` (full-size).
+Lists use the `/covers/thumb/` route; the creature and the book page use `/covers/` (full-size). A book with no cover gets a cloth one: colour and emblem are picked by id (`CLOTH_COLOURS`, `EMBLEMS` in `web/app.py`).
 
 ---
 

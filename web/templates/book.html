@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% from '_book.html' import cover, star, count, move, finish_button, shelve_button with context %}
+
+{% block title %}{{ book.title }} - Libram{% endblock %}
+
+{% block content %}
+<article class="bookpage">
+    {% if has_cover(book) %}
+    <button type="button" class="cover" id="cover-open" aria-label="See the cover larger"><img src="{{ url_for('covers.serve_cover', filename=book.cover_filename) }}" alt=""></button>
+    <dialog class="lightbox" id="cover-large" aria-label="Cover"><img src="{{ url_for('covers.serve_cover', filename=book.cover_filename) }}" alt="Cover of {{ book.title }}"></dialog>
+    {% else %}
+    {{ cover(book, titled=true) }}
+    {% endif %}
+
+    <div>
+        <h1>{{ book.title }}</h1>
+        {% if book.subtitle %}<p class="subtitle">{{ book.subtitle }}</p>{% endif %}
+        {% if book.author %}<p class="author">{{ book.author }}</p>{% endif %}
+
+        <p class="standing-line">
+            {%- if book.status == 'shelf' -%} On the shelf, not started
+            {%- elif book.status == 'reading' -%} Reading, day {{ book.days_so_far }}
+            {%- elif book.status == 'paused' -%} Paused since {{ book.pauses[-1].from|short_date(today) }}, after {{ count(book.days_so_far, 'day', 'days') }}
+            {%- elif book.status == 'abandoned' -%} Gave up on {{ book.date_finished_date|short_date(today) }}
+            {%- else -%} Finished {{ book.date_finished_date|short_date(today) }}
+            {%- endif -%}
+        </p>
+
+        <div class="moves">
+            {% if book.status == 'shelf' %}{{ move('start_book', book, 'Start reading', 'btn btn-primary', 'book') }}
+            {% elif book.status == 'reading' %}{{ finish_button(book, 'btn btn-primary', 'book') }}{{ move('pause_book', book, 'Pause', 'btn btn-secondary', 'book') }}
+            {% elif book.status == 'paused' %}{{ move('resume_book', book, 'Resume', 'btn btn-primary', 'book') }}{{ finish_button(book, 'btn btn-secondary', 'book') }}
+            {% endif %}
+            <a class="btn btn-secondary" href="{{ url_for('books.edit_book', book_id=book.id) }}">Edit</a>
+            {% if book.status in ('reading', 'paused') %}{{ shelve_button(book, 'textbtn', 'book') }}{% endif %}
+        </div>
+
+        <dl class="facts">
+            {% if book.all_time_number %}<dt>Number</dt><dd>{{ book.all_time_number }} ({{ book.yearly_number }} in {{ book.year }})</dd>{% endif %}
+            {% if book.type_name %}<dt>Type</dt><dd><span class="type-badge" style="background-color: {{ book.type_color }}">{{ book.type_name }}</span></dd>{% endif %}
+            {% if book.rating %}<dt>Rating</dt><dd class="rating">{{ star(book.rating) }}{{ rating_names[book.rating] }}</dd>{% endif %}
+            {% if book.pages %}<dt>Pages</dt><dd>{% if book.status == 'abandoned' and book.pages_completed %}{{ book.pages_completed }} of {% endif %}{{ book.pages }}{% if book.pages_per_day %}, {{ book.pages_per_day }} a day{% endif %}</dd>{% endif %}
+            {% if book.date_begun_date %}<dt>Begun</dt><dd>{{ book.date_begun_date|short_date }}</dd>{% endif %}
+            {% if book.date_finished_date %}<dt>{{ 'Gave up' if book.status == 'abandoned' else 'Finished' }}</dt><dd>{{ book.date_finished_date|short_date }}, after {{ count(book.active_days, 'day', 'days') }} of reading</dd>{% endif %}
+            {% if book.pauses or book.days_paused %}<dt>Paused</dt><dd>
+                {%- for p in book.pauses %}{{ p.from|short_date(p.to) }} {{ 'to ' ~ p.to|short_date if p.to else 'until now' }}<br>{% endfor -%}
+                {%- if book.days_paused %}{{ count(book.days_paused, 'day', 'days') }}{{ ' more' if book.pauses }}, dates not kept{% endif -%}
+            </dd>{% endif %}
+            {% if book.isbn %}<dt>ISBN</dt><dd>{{ book.isbn }}</dd>{% endif %}
+        </dl>
+
+        {% if book.notes %}
+        <section class="notes" aria-label="Notes"><h2 class="grimoire">Notes</h2><p>{{ book.notes }}</p></section>
+        {% endif %}
+    </div>
+</article>
+{% include '_moves.html' %}
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/moves.js') }}"></script>
+{% endblock %}

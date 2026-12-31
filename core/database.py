@@ -10,57 +10,88 @@ import time
 import hashlib
 import hmac
 import sqlite3
+from collections import Counter
 from datetime import datetime, date, timedelta
 from pathlib import Path
-from typing import Optional
+from typing import Iterable, Optional
 
 # App root is parent of 'core' directory
 APP_ROOT = Path(__file__).parent.parent
 
 
 def distribute_pages_across_months(
-    begun: date, finished: date, pages: int
+    begun: date, finished: date, pages: int,
+    pauses: Iterable[tuple[date, date]] = ()
 ) -> dict[tuple[int, int], float]:
     """
     Distribute a book's pages across the calendar months its reading window spans,
-    proportional to the number of days that fall within each month.
+    proportional to the number of days read within each month.
 
     A book read June 20 -> July 10 contributes a slice of its pages to June and the
     rest to July, in proportion to how many days landed in each month. Reading is
-    assumed to proceed uniformly across the inclusive [begun, finished] span.
+    assumed to proceed uniformly across the inclusive [begun, finished] span, less
+    any `pauses`: (paused_on, resumed_on) pairs, where the day of the pause is a day
+    off and the day of the return is a day of reading.
 
-    Note on days_paused: it is intentionally NOT used here. Without per-day pause data
-    we can only assume pauses are spread evenly, which leaves the month proportions
-    unchanged — pauses affect pace (pages/day), not how total pages split across months.
+    The older `days_paused` count is NOT used here: it says how many days, not which,
+    so it cannot change the month proportions.
 
     Returns a dict mapping (year, month) -> pages attributed to that month (float).
     Callers round for display.
     """
     if finished < begun:
         finished = begun
-    total_days = (finished - begun).days + 1  # inclusive
+    span = [begun + timedelta(days=i) for i in range((finished - begun).days + 1)]
+    read = [d for d in span if not any(off <= d < on for off, on in pauses)] or span
 
     result: dict[tuple[int, int], float] = {}
-    year, month = begun.year, begun.month
-    while (year, month) <= (finished.year, finished.month):
-        month_first = date(year, month, 1)
-        next_first = date(year + 1, 1, 1) if month == 12 else date(year, month + 1, 1)
-        month_last = next_first - timedelta(days=1)
-
-        seg_start = begun if begun > month_first else month_first
-        seg_end = finished if finished < month_last else month_last
-        days_in_month = (seg_end - seg_start).days + 1
-
-        if days_in_month > 0:
-            result[(year, month)] = pages * days_in_month / total_days
-
-        year, month = (year + 1, 1) if month == 12 else (year, month + 1)
-
+    for month, days in Counter((d.year, d.month) for d in read).items():
+        result[month] = pages * days / len(read)
     return result
 
 
+def _to_timestamp(day: date) -> int:
+    """A day as the Unix time of its local midnight, the way book dates are stored."""
+    return int(datetime.combine(day, datetime.min.time()).timestamp())
+
+
+BOOKS_TABLE = """
+    CREATE TABLE IF NOT EXISTS {name} (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        title TEXT NOT NULL,
+        subtitle TEXT DEFAULT '',
+        author TEXT NOT NULL DEFAULT '',
+        pages INTEGER,
+        pages_completed INTEGER,
+        date_begun INTEGER,
+        date_finished INTEGER,
+        days_paused INTEGER DEFAULT 0,
+        rating INTEGER DEFAULT 0,
+        did_not_finish INTEGER DEFAULT 0,
+        notes TEXT DEFAULT '',
+        type_id INTEGER REFERENCES book_types(id),
+        cover_filename TEXT,
+        isbn TEXT,
+        all_time_number INTEGER,
+        yearly_number INTEGER,
+        shelved_at INTEGER,
+        created_at INTEGER NOT NULL,
+        modified_at INTEGER NOT NULL
+    )
+"""
+
+
 class Database:
-    """SQLite database for Libram."""
+    """SQLite database for Libram.
+    
+    Where a book is (its 'status') is worked out from its dates and pauses,
+    never stored, so the two cannot disagree:
+        shelf      no date begun
+        abandoned  marked did-not-finish
+        finished   has a finish date
+        paused     has a pause that is still going on
+        reading    anything else
+    """
     
     # Database files whose schema has already been set up in this process.
     # A connection is opened per request, so table/index creation only needs
@@ -122,30 +153,22 @@ class Database:
         """Create tables if they don't exist."""
         cursor = self.conn.cursor()
         
-        # Books table (complete schema)
+        # Books table. A book with no date_begun is on the shelf: not started,
+        # so it has no numbers yet, and its author and pages may be unknown.
+        cursor.execute(BOOKS_TABLE.format(name='books'))
+        self._migrate_books_for_shelf()
+        
+        # Pauses. A pause with no resumed_on is still going on.
+        # Dates are ISO text (YYYY-MM-DD): whole days, no clock to shift.
         cursor.execute("""
-            CREATE TABLE IF NOT EXISTS books (
+            CREATE TABLE IF NOT EXISTS pauses (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
-                title TEXT NOT NULL,
-                subtitle TEXT DEFAULT '',
-                author TEXT NOT NULL,
-                pages INTEGER NOT NULL,
-                pages_completed INTEGER,
-                date_begun INTEGER NOT NULL,
-                date_finished INTEGER,
-                days_paused INTEGER DEFAULT 0,
-                rating INTEGER DEFAULT 0,
-                did_not_finish INTEGER DEFAULT 0,
-                notes TEXT DEFAULT '',
-                type_id INTEGER REFERENCES book_types(id),
-                cover_filename TEXT,
-                isbn TEXT,
-                all_time_number INTEGER,
-                yearly_number INTEGER,
-                created_at INTEGER NOT NULL,
-                modified_at INTEGER NOT NULL
+                book_id INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+                paused_on TEXT NOT NULL,
+                resumed_on TEXT
             )
         """)
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_pauses_book_id ON pauses(book_id)")
         
         # Settings table
         cursor.execute("""
@@ -194,19 +217,65 @@ class Database:
         
         self.conn.commit()
     
+    def _migrate_books_for_shelf(self) -> None:
+        """
+        Bring a books table from before the shelf (date_begun and pages were
+        required) up to date. SQLite cannot drop NOT NULL from a column, so the
+        table is rebuilt and the rows copied over, in one transaction. A copy
+        of the database is left beside it first.
+        """
+        def columns() -> dict[str, int]:
+            return {row[1]: row[3] for row in self.conn.execute("PRAGMA table_info(books)")}
+        
+        def up_to_date() -> bool:
+            cols = columns()
+            return 'shelved_at' in cols and not cols['date_begun'] and not cols['pages']
+        
+        if up_to_date():
+            return
+        
+        self.conn.commit()
+        stamp = datetime.now().strftime('%Y-%m-%d_%H%M%S')
+        copy = sqlite3.connect(f'{self.db_path}.before-shelf-{stamp}')
+        try:
+            self.conn.backup(copy)
+        finally:
+            copy.close()
+        
+        # Dropping the old table must not disturb rows that point at it, and
+        # this pragma only takes effect outside a transaction
+        self.conn.execute("PRAGMA foreign_keys = OFF")
+        try:
+            self.conn.execute("BEGIN IMMEDIATE")
+            if not up_to_date():
+                self.conn.execute("DROP TABLE IF EXISTS books_new")
+                self.conn.execute(BOOKS_TABLE.format(name='books_new'))
+                new = {row[1] for row in self.conn.execute("PRAGMA table_info(books_new)")}
+                shared = ', '.join(c for c in columns() if c in new)
+                self.conn.execute(f"INSERT INTO books_new ({shared}) SELECT {shared} FROM books")
+                self.conn.execute("DROP TABLE books")
+                self.conn.execute("ALTER TABLE books_new RENAME TO books")
+            self.conn.commit()
+        except Exception:
+            self.conn.rollback()
+            raise
+        finally:
+            self.conn.execute("PRAGMA foreign_keys = ON")
+    
     # =========================================================================
     # BOOK CRUD OPERATIONS
     # =========================================================================
     
-    def add_book(self, title: str, author: str, pages: int, 
-                 date_begun: date, date_finished: Optional[date] = None,
+    def add_book(self, title: str, author: str = '', pages: Optional[int] = None, 
+                 date_begun: Optional[date] = None, date_finished: Optional[date] = None,
                  days_paused: int = 0, rating: int = 0, 
                  did_not_finish: bool = False, notes: str = '',
                  type_id: Optional[int] = None, pages_completed: Optional[int] = None,
                  subtitle: str = '', isbn: Optional[str] = None,
                  cover_filename: Optional[str] = None) -> int:
         """
-        Add a new book to the database.
+        Add a new book to the database. With no date_begun it goes on the
+        shelf, and gets its numbers when it is started.
         
         Returns:
             The ID of the newly created book.
@@ -215,14 +284,14 @@ class Database:
         now = int(time.time())
         
         # Convert dates to timestamps
-        begun_ts = int(datetime.combine(date_begun, datetime.min.time()).timestamp())
+        begun_ts = _to_timestamp(date_begun) if date_begun else None
         finished_ts = None
         if date_finished:
-            finished_ts = int(datetime.combine(date_finished, datetime.min.time()).timestamp())
+            finished_ts = _to_timestamp(date_finished)
         
         # Calculate book numbers
-        all_time_number = self._get_next_all_time_number()
-        yearly_number = self._get_next_yearly_number(date_begun.year)
+        all_time_number = self._get_next_all_time_number() if date_begun else None
+        yearly_number = self._get_next_yearly_number(date_begun.year) if date_begun else None
         
         cursor.execute("""
             INSERT INTO books (
@@ -230,39 +299,73 @@ class Database:
                 days_paused, rating, did_not_finish, notes,
                 all_time_number, yearly_number,
                 type_id, pages_completed, isbn, cover_filename,
-                created_at, modified_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                shelved_at, created_at, modified_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (
             title, subtitle, author, pages, begun_ts, finished_ts,
             days_paused, rating, 1 if did_not_finish else 0, notes,
             all_time_number, yearly_number,
-            type_id, pages_completed, isbn, cover_filename, now, now
+            type_id, pages_completed, isbn, cover_filename,
+            None if date_begun else now, now, now
         ))
         
         self.conn.commit()
         return cursor.lastrowid
     
+    _BOOK_SELECT = """
+        SELECT b.*, bt.name as type_name, bt.color as type_color, bt.bubble_color as type_bubble
+        FROM books b
+        LEFT JOIN book_types bt ON b.type_id = bt.id
+    """
+    
+    def _get_pauses(self, book_id: Optional[int] = None) -> dict[int, list[dict]]:
+        """Pauses by book id, each {'id', 'from': date, 'to': date or None}, oldest first."""
+        query = "SELECT id, book_id, paused_on, resumed_on FROM pauses"
+        args: tuple = ()
+        if book_id is not None:
+            query += " WHERE book_id = ?"
+            args = (book_id,)
+        pauses: dict[int, list[dict]] = {}
+        # A pause still going on sorts after one that began and ended that day
+        for pid, bid, off, on in self.conn.execute(
+                query + " ORDER BY paused_on, resumed_on IS NULL, resumed_on, id", args):
+            pauses.setdefault(bid, []).append({
+                'id': pid,
+                'from': date.fromisoformat(off),
+                'to': date.fromisoformat(on) if on else None,
+            })
+        return pauses
+    
     def get_book(self, book_id: int) -> Optional[dict]:
         """Get a single book by ID."""
         cursor = self.conn.cursor()
-        cursor.execute("SELECT * FROM books WHERE id = ?", (book_id,))
+        cursor.execute(self._BOOK_SELECT + " WHERE b.id = ?", (book_id,))
         row = cursor.fetchone()
         
         if row:
-            return self._row_to_book(row, cursor.description)
+            return self._row_to_book(row, cursor.description,
+                                     self._get_pauses(book_id).get(book_id, []))
         return None
     
     def get_all_books(self) -> list[dict]:
-        """Get all books, ordered by date_begun descending."""
-        cursor = self.conn.cursor()
-        cursor.execute("""
-            SELECT b.*, bt.name as type_name, bt.color as type_color, bt.bubble_color as type_bubble
-            FROM books b
-            LEFT JOIN book_types bt ON b.type_id = bt.id
+        """Get every book that has been started, latest begun first."""
+        return self._get_books("""
+            WHERE b.date_begun IS NOT NULL
             ORDER BY b.date_begun DESC, b.id DESC
         """)
-        
-        return [self._row_to_book(row, cursor.description) 
+    
+    def get_shelf(self) -> list[dict]:
+        """Get the books on the shelf, latest arrival first."""
+        return self._get_books("""
+            WHERE b.date_begun IS NULL
+            ORDER BY b.shelved_at DESC, b.id DESC
+        """)
+    
+    def _get_books(self, where: str) -> list[dict]:
+        cursor = self.conn.cursor()
+        cursor.execute(self._BOOK_SELECT + where)
+        pauses = self._get_pauses()
+        return [self._row_to_book(row, cursor.description, pauses.get(row[0], []))
                 for row in cursor.fetchall()]
     
     def get_books_by_year(self) -> dict[int, list[dict]]:
@@ -316,7 +419,11 @@ class Database:
         if isinstance(new_begun, date):
             cursor.execute("SELECT date_begun FROM books WHERE id = ?", (book_id,))
             row = cursor.fetchone()
-            if row and row[0] and datetime.fromtimestamp(row[0]).year != new_begun.year:
+            if row and row[0] is None:
+                updates += ["all_time_number = ?", "yearly_number = ?", "shelved_at = NULL"]
+                values += [self._get_next_all_time_number(),
+                           self._get_next_yearly_number(new_begun.year)]
+            elif row and datetime.fromtimestamp(row[0]).year != new_begun.year:
                 updates.append("yearly_number = ?")
                 values.append(self._get_next_yearly_number(new_begun.year))
         
@@ -327,7 +434,7 @@ class Database:
             # Convert dates to timestamps
             if key in ('date_begun', 'date_finished') and value:
                 if isinstance(value, date):
-                    value = int(datetime.combine(value, datetime.min.time()).timestamp())
+                    value = _to_timestamp(value)
             
             # Convert bool to int
             if key == 'did_not_finish':
@@ -361,6 +468,108 @@ class Database:
         cursor.execute("DELETE FROM books WHERE id = ?", (book_id,))
         self.conn.commit()
         return cursor.rowcount > 0
+    
+    # =========================================================================
+    # MOVING A BOOK ALONG: start, pause, resume, finish, back to the shelf
+    # Each returns False, changing nothing, if the book is not in a state the
+    # move makes sense from (a stale page, a button pressed twice).
+    # =========================================================================
+    
+    def start_book(self, book_id: int, on: Optional[date] = None) -> bool:
+        """Take a book off the shelf and start reading it."""
+        book = self.get_book(book_id)
+        if not book or book['status'] != 'shelf':
+            return False
+        return self.update_book(book_id, date_begun=on or date.today())
+    
+    def pause_book(self, book_id: int, on: Optional[date] = None) -> bool:
+        """Set a book aside, keeping its place, dates and numbers."""
+        on = on or date.today()
+        book = self.get_book(book_id)
+        if not book or book['status'] != 'reading' or on < book['date_begun_date']:
+            return False
+        last = book['pauses'][-1] if book['pauses'] else None
+        if last and on < last['to']:
+            return False
+        if last and on == last['to']:
+            # Picked up and put down again the same day: the same pause
+            self.conn.execute("UPDATE pauses SET resumed_on = NULL WHERE id = ?", (last['id'],))
+        else:
+            self.conn.execute("INSERT INTO pauses (book_id, paused_on) VALUES (?, ?)",
+                              (book_id, on.isoformat()))
+        return self._touch(book_id)
+    
+    def resume_book(self, book_id: int, on: Optional[date] = None) -> bool:
+        """Pick a paused book back up."""
+        on = on or date.today()
+        book = self.get_book(book_id)
+        if not book or book['status'] != 'paused' or on < book['pauses'][-1]['from']:
+            return False
+        self._close_pause(book['pauses'][-1], on)
+        return self._touch(book_id)
+    
+    def finish_book(self, book_id: int, on: Optional[date] = None, rating: int = 0,
+                    pages: Optional[int] = None, did_not_finish: bool = False,
+                    pages_completed: Optional[int] = None) -> bool:
+        """Mark a book finished, or given up on. A pause still going on ends that day."""
+        on = on or date.today()
+        book = self.get_book(book_id)
+        if not book or book['status'] not in ('reading', 'paused') or on < book['date_begun_date']:
+            return False
+        if any(on < (p['to'] or p['from']) for p in book['pauses']):
+            return False
+        changes: dict = {
+            'date_finished': on,
+            'did_not_finish': did_not_finish,
+            'rating': 0 if did_not_finish else rating,
+            'pages_completed': pages_completed if did_not_finish else None,
+        }
+        if pages:
+            changes['pages'] = pages
+        if book['status'] == 'paused':
+            self._close_pause(book['pauses'][-1], on)
+        return self.update_book(book_id, **changes)
+    
+    def shelve_book(self, book_id: int) -> bool:
+        """
+        Put a book back on the shelf as if it had never been started: its dates,
+        numbers, pauses and rating go. What describes the book itself, its cover
+        and its notes stay.
+        """
+        book = self.get_book(book_id)
+        if not book or book['status'] == 'shelf':
+            return False
+        self.conn.execute("DELETE FROM pauses WHERE book_id = ?", (book_id,))
+        self.conn.execute("""
+            UPDATE books
+            SET date_begun = NULL, date_finished = NULL, days_paused = 0, rating = 0,
+                did_not_finish = 0, pages_completed = NULL,
+                all_time_number = NULL, yearly_number = NULL, shelved_at = ?
+            WHERE id = ?
+        """, (int(time.time()), book_id))
+        return self._touch(book_id)
+    
+    def set_pauses(self, book_id: int, pauses: list[tuple[date, Optional[date]]]) -> None:
+        """Replace a book's pauses with (paused_on, resumed_on) pairs."""
+        self.conn.execute("DELETE FROM pauses WHERE book_id = ?", (book_id,))
+        self.conn.executemany(
+            "INSERT INTO pauses (book_id, paused_on, resumed_on) VALUES (?, ?, ?)",
+            [(book_id, off.isoformat(), on.isoformat() if on else None) for off, on in pauses])
+        self._touch(book_id)
+    
+    def _close_pause(self, pause: dict, on: date) -> None:
+        """End a pause. One that ends the day it began never happened."""
+        if on == pause['from']:
+            self.conn.execute("DELETE FROM pauses WHERE id = ?", (pause['id'],))
+        else:
+            self.conn.execute("UPDATE pauses SET resumed_on = ? WHERE id = ?",
+                              (on.isoformat(), pause['id']))
+    
+    def _touch(self, book_id: int) -> bool:
+        self.conn.execute("UPDATE books SET modified_at = ? WHERE id = ?",
+                          (int(time.time()), book_id))
+        self.conn.commit()
+        return True
     
     # =========================================================================
     # BOOK TYPE OPERATIONS
@@ -476,7 +685,7 @@ class Database:
         cursor.execute("""
             SELECT bt.name, bt.color, COUNT(b.id) as book_count
             FROM book_types bt
-            LEFT JOIN books b ON b.type_id = bt.id
+            LEFT JOIN books b ON b.type_id = bt.id AND b.date_begun IS NOT NULL
             GROUP BY bt.id
             ORDER BY book_count DESC
             LIMIT ?
@@ -540,7 +749,7 @@ class Database:
         current_year = datetime.now().year
         
         # Total books
-        cursor.execute("SELECT COUNT(*) FROM books")
+        cursor.execute("SELECT COUNT(*) FROM books WHERE date_begun IS NOT NULL")
         total_books = cursor.fetchone()[0]
         
         # Books this year
@@ -577,21 +786,13 @@ class Database:
         """)
         total_pages = cursor.fetchone()[0]
         
-        # Average days to finish (completed books only)
-        cursor.execute("""
-            SELECT AVG(ROUND((date_finished - date_begun) / 86400.0) + 1)
-            FROM books  
-            WHERE date_finished IS NOT NULL AND did_not_finish = 0
-        """)
-        avg_days = cursor.fetchone()[0]
-        avg_days = round(avg_days, 1) if avg_days else 0
+        # Average days of reading to finish a book (completed books only)
+        books = self.get_all_books()
+        spans = [b['active_days'] for b in books if b['status'] == 'finished']
+        avg_days = round(sum(spans) / len(spans), 1) if spans else 0
         
-        # Currently reading (started but not finished)
-        cursor.execute("""
-            SELECT COUNT(*) FROM books 
-            WHERE date_finished IS NULL AND did_not_finish = 0
-        """)
-        currently_reading = cursor.fetchone()[0]
+        # Currently reading (started, not finished, not paused)
+        currently_reading = sum(b['status'] == 'reading' for b in books)
         
         return {
             'total_books': total_books,
@@ -663,8 +864,15 @@ class Database:
             List of dicts with 'month', 'year', 'label', and 'avg' keys,
             ordered from oldest to newest.
         """
-        cursor = self.conn.cursor()
         now = datetime.now()
+        
+        # Each finished book's own pace, by the month it was finished
+        paces: dict[tuple[int, int], list[float]] = {}
+        for book in self.get_all_books():
+            if book['status'] == 'finished' and book['pages']:
+                done = book['date_finished_date']
+                paces.setdefault((done.year, done.month), []).append(
+                    book['pages'] / book['active_days'])
         
         results = []
         for i in range(months - 1, -1, -1):
@@ -672,38 +880,13 @@ class Database:
             month_offset = now.month - 1 - i
             year = now.year + (month_offset // 12)
             month = (month_offset % 12) + 1
-            
-            # Get timestamp range for this month
-            month_start = int(datetime(year, month, 1).timestamp())
-            if month == 12:
-                month_end = int(datetime(year + 1, 1, 1).timestamp())
-            else:
-                month_end = int(datetime(year, month + 1, 1).timestamp())
-            
-            # Calculate pages_per_day inline: pages / (total_days - days_paused),
-            # with at least one active day (same rule as _row_to_book).
-            # total_days = ROUND((date_finished - date_begun) / 86400) + 1; the
-            # ROUND absorbs the hour gained/lost across a clock change.
-            cursor.execute("""
-                SELECT AVG(
-                    CAST(pages AS REAL) / 
-                    MAX(ROUND((date_finished - date_begun) / 86400.0) + 1 - COALESCE(days_paused, 0), 1)
-                ) FROM books  
-                WHERE date_finished >= ? AND date_finished < ?
-                AND date_finished IS NOT NULL
-                AND did_not_finish = 0
-            """, (month_start, month_end))
-            avg = cursor.fetchone()[0]
-            avg = round(avg, 1) if avg else 0
-            
-            # Create short month label
-            month_label = datetime(year, month, 1).strftime('%b')
+            month_paces = paces.get((year, month))
             
             results.append({
                 'month': month,
                 'year': year,
-                'label': month_label,
-                'avg': avg
+                'label': datetime(year, month, 1).strftime('%b'),
+                'avg': round(sum(month_paces) / len(month_paces), 1) if month_paces else 0
             })
         
         return results
@@ -725,7 +908,6 @@ class Database:
             List of dicts with 'month', 'year', 'label', and 'pages' keys,
             ordered from oldest to newest.
         """
-        cursor = self.conn.cursor()
         now = datetime.now()
 
         # Build the ordered month slots and a (year, month) -> total accumulator
@@ -741,19 +923,16 @@ class Database:
         # Pull every book with both a begun and finished date, then attribute its
         # pages across months. A book spanning outside the window still contributes
         # its in-window months; out-of-window months are simply dropped below.
-        cursor.execute("""
-            SELECT date_begun, date_finished, pages, did_not_finish, pages_completed
-            FROM books
-            WHERE date_begun IS NOT NULL AND date_finished IS NOT NULL
-        """)
-
-        for date_begun, date_finished, pages, dnf, pages_completed in cursor.fetchall():
-            page_count = (pages_completed or 0) if dnf else (pages or 0)
+        for book in self.get_all_books():
+            if not book['date_finished_date']:
+                continue
+            page_count = (book['pages_completed'] if book['did_not_finish'] else book['pages']) or 0
             if page_count <= 0:
                 continue
-            begun = datetime.fromtimestamp(date_begun).date()
-            finished = datetime.fromtimestamp(date_finished).date()
-            for ym, attributed in distribute_pages_across_months(begun, finished, page_count).items():
+            pauses = [(p['from'], p['to']) for p in book['pauses'] if p['to']]
+            for ym, attributed in distribute_pages_across_months(
+                    book['date_begun_date'], book['date_finished_date'],
+                    page_count, pauses).items():
                 if ym in totals:
                     totals[ym] += attributed
 
@@ -793,44 +972,55 @@ class Database:
         result = cursor.fetchone()[0]
         return (result or 0) + 1
     
-    def _row_to_book(self, row, description) -> dict:
+    def _row_to_book(self, row, description, pauses: list[dict]) -> dict:
         """Convert a database row to a book dictionary."""
         columns = [col[0] for col in description]
         book = dict(zip(columns, row))
+        book['did_not_finish'] = bool(book['did_not_finish'])
+        book['pauses'] = pauses
         
         # Convert timestamps to dates
-        if book['date_begun']:
-            dt = datetime.fromtimestamp(book['date_begun'])
-            book['date_begun_date'] = dt.date()
-            book['year'] = dt.year
+        begun = finished = None
+        if book['date_begun'] is not None:
+            begun = datetime.fromtimestamp(book['date_begun']).date()
+        if book['date_finished'] is not None:
+            finished = datetime.fromtimestamp(book['date_finished']).date()
+        book['date_begun_date'] = begun
+        book['date_finished_date'] = finished
+        book['year'] = begun.year if begun else None
         
-        if book['date_finished']:
-            book['date_finished_date'] = datetime.fromtimestamp(
-                book['date_finished']
-            ).date()
+        still_paused = bool(pauses) and pauses[-1]['to'] is None
+        if not begun:
+            book['status'] = 'shelf'
+        elif book['did_not_finish']:
+            book['status'] = 'abandoned'
+        elif finished:
+            book['status'] = 'finished'
         else:
-            book['date_finished_date'] = None
+            book['status'] = 'paused' if still_paused else 'reading'
         
-        # Calculate derived fields
-        if book['date_begun'] and book['date_finished']:
-            # round(), not //: dates are local-midnight timestamps, so a span
-            # crossing the spring clock change is an hour short of whole days
-            days = round((book['date_finished'] - book['date_begun']) / 86400) + 1
-            book['total_days'] = days
-            # Calculate active reading days (excluding paused days)
-            days_paused = book.get('days_paused', 0) or 0
-            active_days = max(1, days - days_paused)
-            book['active_days'] = active_days
-            # For DNF books, use pages_completed; otherwise use pages
-            pages_read = book.get('pages_completed') if book['did_not_finish'] and book.get('pages_completed') else book['pages']
-            book['pages_per_day'] = pages_read // active_days if active_days > 0 else 0
-        else:
-            book['total_days'] = None
-            book['active_days'] = None
-            book['pages_per_day'] = None
+        # Days off: the pauses, plus the count typed in by hand (which is all
+        # there was before pauses had dates). The day of a pause is a day off,
+        # the day of the return is a day of reading.
+        book['paused_days'] = (book['days_paused'] or 0) + sum(
+            (p['to'] - p['from']).days for p in pauses if p['to'])
         
-        # Convert did_not_finish to bool
-        book['did_not_finish'] = bool(book['did_not_finish'])
+        # total_days:   begun to finished, both included; None until finished
+        # active_days:  the same less the days off, at least 1
+        # days_so_far:  days of reading up to today, or to the pause
+        book['total_days'] = book['active_days'] = None
+        book['days_so_far'] = book['pages_per_day'] = None
+        if begun and finished:
+            book['total_days'] = (finished - begun).days + 1
+            book['active_days'] = max(1, book['total_days'] - book['paused_days'])
+            read = book['pages']
+            if book['did_not_finish'] and book['pages_completed']:
+                read = book['pages_completed']
+            if read:
+                book['pages_per_day'] = read // book['active_days']
+        elif begun:
+            until = pauses[-1]['from'] if still_paused else date.today() + timedelta(days=1)
+            book['days_so_far'] = max(1, (until - begun).days - book['paused_days'])
         
         return book
     

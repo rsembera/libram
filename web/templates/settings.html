@@ -6,306 +6,78 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/settings.css') }}">
 {% endblock %}
 
+{% macro option(name, value, label, chosen) -%}
+<label><input type="radio" name="{{ name }}" value="{{ value }}"{{ ' checked' if value == chosen }}>{{ label }}</label>
+{%- endmacro %}
+
+{% macro colour_choice(rating, chosen) -%}
+<fieldset class="colours" data-rating="{{ rating }}">
+    <legend>{{ 'Best' if rating == 5 else 'Worst' }}</legend>
+    {% for hex, name in [('#1F2937', 'Black'), ('#64748B', 'Slate'), ('#EF4444', 'Red'), ('#F97316', 'Orange'), ('#10B981', 'Green'), ('#14B8A6', 'Teal'), ('#3B82F6', 'Blue'), ('#6366F1', 'Indigo'), ('#8B5CF6', 'Purple'), ('#EC4899', 'Pink')] %}
+    <label title="{{ name }}"><input type="radio" name="rating_{{ rating }}" value="{{ hex }}" data-name="{{ name }}" aria-label="{{ name }}"{{ ' checked' if hex == chosen }}><span style="background: {{ hex }}"></span></label>
+    {% endfor %}
+</fieldset>
+{%- endmacro %}
+
 {% block content %}
 
-<div class="settings-card" data-card-order="{{ settings.card_positions|join(',') }}">
-    <div class="settings-header">
-        <h2><i class="ph ph-sliders-horizontal" class="page-icon"></i>Settings</h2>
-        <a href="{{ url_for('books.index') }}" class="btn btn-secondary">
-            <i class="ph ph-arrow-left" class="icon-sm icon-inline"></i> Back
-        </a>
-    </div>
+<div class="settings-card">
+    <h1 class="grimoire">Settings</h1>
+    <p class="quiet" id="saved" role="status">Changes are saved as you make them.</p>
     
-    <!-- Appearance Section -->
-    <details class="settings-section">
-        <summary class="settings-section-header">
-            <span class="arrow">▶</span>
-            <div>
-                <h3>Appearance</h3>
-                <p>Customize how Libram looks</p>
-            </div>
-        </summary>
-        <div class="settings-section-content">
+    <section>
+        <h2>Look</h2>
+        <div class="form-group">
+            <fieldset class="choice" data-setting="theme">
+                <legend class="visually-hidden">Day or night</legend>
+                {{ option('theme', 'auto', 'Match device', settings.theme) }}
+                {{ option('theme', 'day', 'Day', settings.theme) }}
+                {{ option('theme', 'night', 'Night', settings.theme) }}
+            </fieldset>
+        </div>
+        <div class="form-row">
             <div class="form-group">
-                <label>Theme</label>
-                <div class="custom-dropdown" id="theme-dropdown">
-                    <button type="button" class="custom-dropdown-trigger" onclick="toggleThemeDropdown()">
-                        <span id="theme-selected-text">Ink</span>
-                        <i class="ph ph-caret-down" class="dropdown-arrow" style="width: 18px; height: 18px;"></i>
-                    </button>
-                    <div class="custom-dropdown-menu">
-                        <div class="custom-dropdown-option {{ 'selected' if settings.theme == 'ink' or not settings.theme else '' }}" 
-                             data-value="ink" onclick="selectTheme(this)">
-                            <span class="theme-preview theme-preview-ink"></span>Ink
-                        </div>
-                        <div class="custom-dropdown-option {{ 'selected' if settings.theme == 'slate' else '' }}" 
-                             data-value="slate" onclick="selectTheme(this)">
-                            <span class="theme-preview theme-preview-slate"></span>Slate
-                        </div>
-                        <div class="custom-dropdown-option {{ 'selected' if settings.theme == 'parchment' else '' }}" 
-                             data-value="parchment" onclick="selectTheme(this)">
-                            <span class="theme-preview theme-preview-parchment"></span>Parchment
-                        </div>
-                        <div class="custom-dropdown-option {{ 'selected' if settings.theme == 'witching-hour' else '' }}" 
-                             data-value="witching-hour" onclick="selectTheme(this)">
-                            <span class="theme-preview theme-preview-witching-hour"></span>Witching Hour
-                        </div>
-                        <div class="custom-dropdown-option {{ 'selected' if settings.theme == 'crimson-veil' else '' }}" 
-                             data-value="crimson-veil" onclick="selectTheme(this)">
-                            <span class="theme-preview theme-preview-crimson-veil"></span>Crimson Veil
-                        </div>
-                        <div class="custom-dropdown-option {{ 'selected' if settings.theme == 'terminal' else '' }}" 
-                             data-value="terminal" onclick="selectTheme(this)">
-                            <span class="theme-preview theme-preview-terminal"></span>Terminal
-                        </div>
-                    </div>
-                </div>
+                <label for="font">Font</label>
+                <select id="font" data-setting="font">
+                    {% for value, label in [('lexend', 'Lexend'), ('libre-baskerville', 'Libre Baskerville'), ('lora', 'Lora'), ('source-sans', 'Source Sans 3'), ('literata', 'Literata')] %}
+                    <option value="{{ value }}"{{ ' selected' if value == settings.font_style }}>{{ label }}</option>
+                    {% endfor %}
+                </select>
             </div>
-            
             <div class="form-group">
-                <label>Border Style</label>
-                <div class="custom-dropdown" id="border-style-dropdown">
-                    <button type="button" class="custom-dropdown-trigger" onclick="toggleBorderStyleDropdown()">
-                        <span id="border-style-selected-text">{{ 'Vibrant' if settings.border_style == 'vibrant' else 'Accent' }}</span>
-                        <i class="ph ph-caret-down" class="dropdown-arrow" style="width: 18px; height: 18px;"></i>
-                    </button>
-                    <div class="custom-dropdown-menu">
-                        <div class="custom-dropdown-option {{ 'selected' if settings.border_style != 'vibrant' else '' }}" 
-                             data-value="accent" onclick="selectBorderStyle(this)">
-                            Accent
-                        </div>
-                        <div class="custom-dropdown-option {{ 'selected' if settings.border_style == 'vibrant' else '' }}" 
-                             data-value="vibrant" onclick="selectBorderStyle(this)">
-                            Vibrant
-                        </div>
-                    </div>
-                </div>
-            </div>
-            
-            <div class="form-group">
-                <label>Custom Background (Optional)</label>
-                <div class="custom-dropdown" id="background-dropdown">
-                    <button type="button" class="custom-dropdown-trigger" onclick="toggleBackgroundDropdown()">
-                        <span id="background-selected-text">Theme Default</span>
-                        <i class="ph ph-caret-down" class="dropdown-arrow" style="width: 18px; height: 18px;"></i>
-                    </button>
-                    <div class="custom-dropdown-menu" id="background-dropdown-menu">
-                        <!-- Options populated by JavaScript -->
-                    </div>
-                </div>
-                <div class="background-actions">
-                    <button type="button" id="delete-bg-button" class="btn btn-sm btn-danger-light hidden" onclick="deleteBackground()">
-                        <i class="ph ph-trash" class="icon-sm icon-inline"></i> Delete
-                    </button>
-                </div>
-            </div>
-            
-            <div class="form-group">
-                <label>Upload Background Image</label>
-                <input type="file" id="background-upload" accept="image/*" style="display: none;">
-                <div class="upload-row">
-                    <button type="button" onclick="document.getElementById('background-upload').click()" class="btn btn-sm btn-secondary">
-                        <i class="ph ph-image"></i> Choose Image
-                    </button>
-                    <span id="upload-filename" class="text-muted text-sm"></span>
-                    <button type="button" onclick="uploadBackground()" id="upload-button" class="btn btn-sm btn-primary hidden">
-                        Upload
-                    </button>
-                </div>
-                <div id="upload-status" class="upload-status"></div>
-            </div>
-            
-            <div class="form-group">
-                <label>Font</label>
-                <div class="font-controls">
-                    <div class="custom-dropdown" id="font-dropdown">
-                        <button type="button" class="custom-dropdown-trigger" onclick="toggleFontDropdown()">
-                            <span id="font-selected-text">Lexend</span>
-                            <i class="ph ph-caret-down" class="dropdown-arrow" style="width: 18px; height: 18px;"></i>
-                        </button>
-                        <div class="custom-dropdown-menu">
-                            <div class="custom-dropdown-option font-option-lexend {{ 'selected' if settings.font_style == 'lexend' or not settings.font_style else '' }}" 
-                                 data-value="lexend" onclick="selectFont(this)">
-                                Lexend
-                            </div>
-                            <div class="custom-dropdown-option font-option-libre-baskerville {{ 'selected' if settings.font_style == 'libre-baskerville' else '' }}" 
-                                 data-value="libre-baskerville" onclick="selectFont(this)">
-                                Libre Baskerville
-                            </div>
-                            <div class="custom-dropdown-option font-option-lora {{ 'selected' if settings.font_style == 'lora' else '' }}" 
-                                 data-value="lora" onclick="selectFont(this)">
-                                Lora
-                            </div>
-                            <div class="custom-dropdown-option font-option-source-sans {{ 'selected' if settings.font_style == 'source-sans' else '' }}" 
-                                 data-value="source-sans" onclick="selectFont(this)">
-                                Source Sans 3
-                            </div>
-                            <div class="custom-dropdown-option font-option-literata {{ 'selected' if settings.font_style == 'literata' else '' }}" 
-                                 data-value="literata" onclick="selectFont(this)">
-                                Literata
-                            </div>
-                        </div>
-                    </div>
-                    <div class="font-size-toggle">
-                        <button type="button" class="size-btn {{ 'active' if settings.font_size == 's' or not settings.font_size else '' }}" data-size="s" onclick="selectFontSize('s')">S</button>
-                        <button type="button" class="size-btn {{ 'active' if settings.font_size == 'm' else '' }}" data-size="m" onclick="selectFontSize('m')">M</button>
-                        <button type="button" class="size-btn {{ 'active' if settings.font_size == 'l' else '' }}" data-size="l" onclick="selectFontSize('l')">L</button>
-                    </div>
-                </div>
-            </div>
-            
-            <div class="form-group">
-                <label class="toggle-label">
-                    <input type="checkbox" id="show-astrology" {{ 'checked' if settings.show_astrology != '0' else '' }} onchange="toggleAstrology(this.checked)">
-                    <span>Show astrology in fortune bar</span>
-                </label>
+                <p class="plainlabel">Text size</p>
+                <fieldset class="choice" data-setting="font-size">
+                    <legend class="visually-hidden">Text size</legend>
+                    {{ option('size', 's', 'Small', settings.font_size) }}
+                    {{ option('size', 'm', 'Medium', settings.font_size) }}
+                    {{ option('size', 'l', 'Large', settings.font_size) }}
+                </fieldset>
             </div>
         </div>
-    </details>
+        <label class="checkbox-label"><input type="checkbox" id="show-astrology"{{ ' checked' if settings.show_astrology != '0' }}> Show where the sun and moon are</label>
+    </section>
     
-    <!-- Ratings Section -->
-    <details class="settings-section">
-        <summary class="settings-section-header">
-            <span class="arrow">▶</span>
-            <div>
-                <h3>Ratings</h3>
-                <p>Customize rating star colors</p>
-            </div>
-        </summary>
-        <div class="settings-section-content">
-            <p class="form-hint" style="margin-bottom: 1rem;">Gold, silver, and bronze are fixed.</p>
-            
+    <section>
+        <h2>Rating colours</h2>
+        <p class="quiet">Gold, silver and bronze stay as they are.</p>
+        {{ colour_choice(5, settings.rating_5_color) }}
+        {{ colour_choice(1, settings.rating_1_color) }}
+    </section>
+    
+    <section>
+        <h2>Security</h2>
+        <div class="form-row">
             <div class="form-group">
-                <label>5-Star Color</label>
-                <div class="color-preset-picker" id="color-picker-5">
-                    <button type="button" class="color-preset {{ 'selected' if settings.rating_5_color == '#1F2937' else '' }}" data-color="#1F2937" data-name="Black" onclick="selectRatingColor(5, this)" style="background: #1F2937;"></button>
-                    <button type="button" class="color-preset {{ 'selected' if settings.rating_5_color == '#64748B' else '' }}" data-color="#64748B" data-name="Slate" onclick="selectRatingColor(5, this)" style="background: #64748B;"></button>
-                    <button type="button" class="color-preset {{ 'selected' if settings.rating_5_color == '#EF4444' else '' }}" data-color="#EF4444" data-name="Red" onclick="selectRatingColor(5, this)" style="background: #EF4444;"></button>
-                    <button type="button" class="color-preset {{ 'selected' if settings.rating_5_color == '#F97316' else '' }}" data-color="#F97316" data-name="Orange" onclick="selectRatingColor(5, this)" style="background: #F97316;"></button>
-                    <button type="button" class="color-preset {{ 'selected' if settings.rating_5_color == '#10B981' or not settings.rating_5_color else '' }}" data-color="#10B981" data-name="Green" onclick="selectRatingColor(5, this)" style="background: #10B981;"></button>
-                    <button type="button" class="color-preset {{ 'selected' if settings.rating_5_color == '#14B8A6' else '' }}" data-color="#14B8A6" data-name="Teal" onclick="selectRatingColor(5, this)" style="background: #14B8A6;"></button>
-                    <button type="button" class="color-preset {{ 'selected' if settings.rating_5_color == '#3B82F6' else '' }}" data-color="#3B82F6" data-name="Blue" onclick="selectRatingColor(5, this)" style="background: #3B82F6;"></button>
-                    <button type="button" class="color-preset {{ 'selected' if settings.rating_5_color == '#6366F1' else '' }}" data-color="#6366F1" data-name="Indigo" onclick="selectRatingColor(5, this)" style="background: #6366F1;"></button>
-                    <button type="button" class="color-preset {{ 'selected' if settings.rating_5_color == '#8B5CF6' else '' }}" data-color="#8B5CF6" data-name="Purple" onclick="selectRatingColor(5, this)" style="background: #8B5CF6;"></button>
-                    <button type="button" class="color-preset {{ 'selected' if settings.rating_5_color == '#EC4899' else '' }}" data-color="#EC4899" data-name="Pink" onclick="selectRatingColor(5, this)" style="background: #EC4899;"></button>
-                </div>
-            </div>
-            
-            <div class="form-group">
-                <label>1-Star Color</label>
-                <div class="color-preset-picker" id="color-picker-1">
-                    <button type="button" class="color-preset {{ 'selected' if settings.rating_1_color == '#1F2937' or not settings.rating_1_color else '' }}" data-color="#1F2937" data-name="Black" onclick="selectRatingColor(1, this)" style="background: #1F2937;"></button>
-                    <button type="button" class="color-preset {{ 'selected' if settings.rating_1_color == '#64748B' else '' }}" data-color="#64748B" data-name="Slate" onclick="selectRatingColor(1, this)" style="background: #64748B;"></button>
-                    <button type="button" class="color-preset {{ 'selected' if settings.rating_1_color == '#EF4444' else '' }}" data-color="#EF4444" data-name="Red" onclick="selectRatingColor(1, this)" style="background: #EF4444;"></button>
-                    <button type="button" class="color-preset {{ 'selected' if settings.rating_1_color == '#F97316' else '' }}" data-color="#F97316" data-name="Orange" onclick="selectRatingColor(1, this)" style="background: #F97316;"></button>
-                    <button type="button" class="color-preset {{ 'selected' if settings.rating_1_color == '#10B981' else '' }}" data-color="#10B981" data-name="Green" onclick="selectRatingColor(1, this)" style="background: #10B981;"></button>
-                    <button type="button" class="color-preset {{ 'selected' if settings.rating_1_color == '#14B8A6' else '' }}" data-color="#14B8A6" data-name="Teal" onclick="selectRatingColor(1, this)" style="background: #14B8A6;"></button>
-                    <button type="button" class="color-preset {{ 'selected' if settings.rating_1_color == '#3B82F6' else '' }}" data-color="#3B82F6" data-name="Blue" onclick="selectRatingColor(1, this)" style="background: #3B82F6;"></button>
-                    <button type="button" class="color-preset {{ 'selected' if settings.rating_1_color == '#6366F1' else '' }}" data-color="#6366F1" data-name="Indigo" onclick="selectRatingColor(1, this)" style="background: #6366F1;"></button>
-                    <button type="button" class="color-preset {{ 'selected' if settings.rating_1_color == '#8B5CF6' else '' }}" data-color="#8B5CF6" data-name="Purple" onclick="selectRatingColor(1, this)" style="background: #8B5CF6;"></button>
-                    <button type="button" class="color-preset {{ 'selected' if settings.rating_1_color == '#EC4899' else '' }}" data-color="#EC4899" data-name="Pink" onclick="selectRatingColor(1, this)" style="background: #EC4899;"></button>
-                </div>
+                <label for="timeout">Log out after</label>
+                <select id="timeout" data-setting="timeout">
+                    {% for value, label in [('15', '15 minutes idle'), ('30', '30 minutes idle'), ('60', '1 hour idle'), ('120', '2 hours idle'), ('0', 'Never')] %}
+                    <option value="{{ value }}"{{ ' selected' if value == settings.session_timeout }}>{{ label }}</option>
+                    {% endfor %}
+                </select>
             </div>
         </div>
-    </details>
-    
-    <!-- Dashboard Layout Section -->
-    <details class="settings-section">
-        <summary class="settings-section-header">
-            <span class="arrow">▶</span>
-            <div>
-                <h3>Dashboard Layout</h3>
-                <p>Arrange info cards on the main view</p>
-            </div>
-        </summary>
-        <div class="settings-section-content">
-            <p class="form-hint" style="margin-bottom: 1rem;">Choose which card appears in each position. You can also drag cards on desktop.</p>
-            
-            <div class="card-position-grid">
-                <div class="form-group">
-                    <label>Position 1 (Left)</label>
-                    <div class="custom-dropdown" id="card-position-1-dropdown">
-                        <button type="button" class="custom-dropdown-trigger" onclick="toggleCardPositionDropdown(0)">
-                            <span id="card-position-1-text">Pages Card</span>
-                            <i class="ph ph-caret-down dropdown-arrow"></i>
-                        </button>
-                        <div class="custom-dropdown-menu">
-                            <div class="custom-dropdown-option" data-value="pages" onclick="selectCardPosition(0, this)">Pages Card</div>
-                            <div class="custom-dropdown-option" data-value="reading-chart" onclick="selectCardPosition(0, this)">Reading Chart</div>
-                            <div class="custom-dropdown-option" data-value="navigation" onclick="selectCardPosition(0, this)">Navigation</div>
-                        </div>
-                    </div>
-                </div>
-                
-                <div class="form-group">
-                    <label>Position 2 (Center)</label>
-                    <div class="custom-dropdown" id="card-position-2-dropdown">
-                        <button type="button" class="custom-dropdown-trigger" onclick="toggleCardPositionDropdown(1)">
-                            <span id="card-position-2-text">Reading Chart</span>
-                            <i class="ph ph-caret-down dropdown-arrow"></i>
-                        </button>
-                        <div class="custom-dropdown-menu">
-                            <div class="custom-dropdown-option" data-value="pages" onclick="selectCardPosition(1, this)">Pages Card</div>
-                            <div class="custom-dropdown-option" data-value="reading-chart" onclick="selectCardPosition(1, this)">Reading Chart</div>
-                            <div class="custom-dropdown-option" data-value="navigation" onclick="selectCardPosition(1, this)">Navigation</div>
-                        </div>
-                    </div>
-                </div>
-                
-                <div class="form-group">
-                    <label>Position 3 (Right)</label>
-                    <div class="custom-dropdown" id="card-position-3-dropdown">
-                        <button type="button" class="custom-dropdown-trigger" onclick="toggleCardPositionDropdown(2)">
-                            <span id="card-position-3-text">Navigation</span>
-                            <i class="ph ph-caret-down dropdown-arrow"></i>
-                        </button>
-                        <div class="custom-dropdown-menu">
-                            <div class="custom-dropdown-option" data-value="pages" onclick="selectCardPosition(2, this)">Pages Card</div>
-                            <div class="custom-dropdown-option" data-value="reading-chart" onclick="selectCardPosition(2, this)">Reading Chart</div>
-                            <div class="custom-dropdown-option" data-value="navigation" onclick="selectCardPosition(2, this)">Navigation</div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </details>
-    
-    <!-- Security Section -->
-    <details class="settings-section">
-        <summary class="settings-section-header">
-            <span class="arrow">▶</span>
-            <div>
-                <h3>Security</h3>
-                <p>Password and session settings</p>
-            </div>
-        </summary>
-        <div class="settings-section-content">
-            <div class="form-group">
-                <label>Password</label>
-                <a href="{{ url_for('auth.change_password') }}" class="btn btn-sm btn-secondary">
-                    <i class="ph ph-key"></i>
-                    Change Password
-                </a>
-            </div>
-            
-            <div class="form-group">
-                <label>Auto-Logout After Inactivity</label>
-                <div class="custom-dropdown" id="timeout-dropdown">
-                    <button type="button" class="custom-dropdown-trigger" onclick="toggleTimeoutDropdown()">
-                        <span id="timeout-selected-text">{% if settings.session_timeout == '15' %}15 minutes{% elif settings.session_timeout == '30' %}30 minutes{% elif settings.session_timeout == '60' %}1 hour{% elif settings.session_timeout == '120' %}2 hours{% elif settings.session_timeout == '0' %}Never{% else %}30 minutes{% endif %}</span>
-                        <i class="ph ph-caret-down dropdown-arrow"></i>
-                    </button>
-                    <div class="custom-dropdown-menu">
-                        <div class="custom-dropdown-option {{ 'selected' if settings.session_timeout == '15' else '' }}" data-value="15" onclick="selectTimeout(this)">15 minutes</div>
-                        <div class="custom-dropdown-option {{ 'selected' if settings.session_timeout == '30' or not settings.session_timeout else '' }}" data-value="30" onclick="selectTimeout(this)">30 minutes</div>
-                        <div class="custom-dropdown-option {{ 'selected' if settings.session_timeout == '60' else '' }}" data-value="60" onclick="selectTimeout(this)">1 hour</div>
-                        <div class="custom-dropdown-option {{ 'selected' if settings.session_timeout == '120' else '' }}" data-value="120" onclick="selectTimeout(this)">2 hours</div>
-                        <div class="custom-dropdown-option {{ 'selected' if settings.session_timeout == '0' else '' }}" data-value="0" onclick="selectTimeout(this)">Never</div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </details>
+        <a href="{{ url_for('auth.change_password') }}" class="btn btn-secondary">Change password</a>
+    </section>
     
     <!-- About Link -->
     <div class="about-link-container">
@@ -330,13 +102,5 @@
 {% endblock %}
 
 {% block extra_js %}
-<script>
-    // Pass current settings to JavaScript
-    window.currentSettings = {
-        theme: '{{ settings.theme }}',
-        backgroundStyle: '{{ settings.background_style }}',
-        fontStyle: '{{ settings.font_style }}'
-    };
-</script>
 <script src="{{ url_for('static', filename='js/settings.js') }}"></script>
 {% endblock %}

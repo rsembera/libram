@@ -1,6 +1,6 @@
 # Libram User Guide
 
-**Version 1.1** — February 2026
+December 2026
 
 Libram is a personal reading tracker. It helps you log the books you read, track your reading pace, and look back on your reading history over the years.
 
@@ -12,45 +12,45 @@ Libram is a personal reading tracker. It helps you log the books you read, track
 
 When you first open Libram, you'll be asked to create a password. This protects access to your reading data. After that, you'll land on the main dashboard.
 
-### The Main View
+### The Home Page
 
-The main view shows:
+- **Reading now** — What you have open, held by the resident creature. Its eye follows your pointer. When nothing is open, it sleeps
+- **Paused** — Books you have set aside for now
+- **Shelf** — Books you own and have not started
+- **Timeline** — Everything you have started, by year
 
-- **Info Cards** — Three draggable cards at the top: Pages (this year + lifetime), Reading Chart, and Navigation
-- **Fortune Bar** — Today's date, optional astrology, and a random quote
-- **Your Books** — Grouped by year, with the current year expanded by default
-
-You can switch between **Detailed** view (horizontal book cards with full info) and **Compact** view (stacked layout, better for long lists).
+On a phone, Timeline and Shelf are two tabs. Tap any book to see its page: the cover, the details and your notes.
 
 ---
 
 ## Adding Books
 
-Click **Add Book** to log a new book. Fill in:
+Click **Add book** and choose where it goes:
 
-- **Title** and **Subtitle** (optional)
-- **Author**
-- **Pages** — Total page count
-- **Date Begun** — When you started reading
-- **Date Finished** — Leave blank if still reading
-- **Type** — Fiction, Non-Fiction, or custom types you've created
-- **Rating** — Optional 1-5 star rating
-- **Notes** — Any thoughts or comments
+- **Shelf** — You just bought it. Only the title is needed
+- **Reading now** — You have started it
+- **Already read** — You have finished it, or given up on it
 
 ### Cover Art
 
 You can add cover art two ways:
 
-1. **ISBN Lookup** — Enter the ISBN and click the search icon. Libram fetches the cover, title, author, and page count from Open Library (only populates empty fields).
-2. **Upload** — Click "Upload" to add your own image.
+1. **ISBN Lookup** — Enter the ISBN and click Find Cover. Libram fetches the cover, title, author, and page count from Open Library (only populates empty fields).
+2. **Upload** — Click "Upload Cover" to add your own image.
 
-### Did Not Finish (DNF)
+A book with no cover art gets a cloth binding with an emblem of its own.
 
-Check the DNF box if you abandoned a book. You can optionally record how many pages you completed. DNF books show with an empty star (☆) and don't count toward your reading stats.
+---
 
-### Days Paused
+## Moving a Book Along
 
-If you took a break mid-book (vacation, busy period), enter the number of days paused. This adjusts your pages-per-day calculation to reflect actual reading time.
+- **Start reading** takes a book off the shelf. It gets today's date and its numbers
+- **Pause** sets it aside. It keeps its place in the timeline, and the days off don't count against your pages per day
+- **Resume** picks it up again
+- **Finish** asks for the day and a rating. If you gave up on the book, tick the box and say how far you got; it won't count toward your ratings or your average pace
+- **Back to shelf** is for "not now, start fresh someday". It wipes the dates, pauses, rating and numbers. Your notes stay
+
+Forgot to press Pause? Open the book, click **Edit**, and add the pause with its dates. **Other Days Paused** is for days off you don't have dates for.
 
 ---
 
@@ -61,6 +61,8 @@ Every book gets two numbers:
 - **All-Time #** — Your lifetime book count (e.g., #347)
 - **Yearly #** — Count within the year (e.g., #12 for 2025)
 
+A book gets its numbers when you start it. Books on the shelf have none.
+
 **Year assignment is based on when you began the book**, not when you finished. A book started December 28, 2024 belongs to 2024 even if you finish it in January 2025.
 
 **Monthly stats** (books per month, average pages per day) are based on when you **finished** a book. These measure your reading output — what you actually completed each month.
@@ -69,7 +71,7 @@ Every book gets two numbers:
 
 ## Editing and Deleting Books
 
-Click on any book card to open it for editing. Make your changes, then click **Save Changes**.
+Click on any book to open it, then **Edit**. Make your changes, then click **Save Changes**.
 
 To delete a book, click the **Delete** button at the bottom of the edit page. You'll be asked to confirm.
 
@@ -77,9 +79,7 @@ To delete a book, click the **Delete** button at the bottom of the edit page. Yo
 
 ## Search
 
-Type in the search box to filter your books. Search matches against title and author. The filter applies across all years.
-
-Click the X button to clear the search.
+Type in the search box to filter the shelf and the timeline. Search looks at titles, subtitles, authors and notes, across all years. On a phone, tap the magnifying glass first.
 
 ---
 
@@ -87,23 +87,19 @@ Click the X button to clear the search.
 
 Book types let you categorize your reading. Libram comes with Fiction and Non-Fict (9-character limit), but you can create your own.
 
-Go to **Settings → Manage Book Types** to add, edit, or delete types. Each type has a color that appears as a badge on book cards.
+Go to **Book types** in the menu to add, edit, or delete types. Each type has a color that appears as a badge on book cards.
 
 ---
 
 ## Settings
 
-Access Settings from the Navigation card on the main view.
+Settings is in the menu, at the top right. Changes are saved as you make them.
 
 ### Appearance
 
-- **Theme** — Six color themes in two families:
-  - **Light:** Ink (default), Slate, Parchment
-  - **Dark:** Witching Hour, Crimson Veil, Terminal
-- **Background** — Solid colors or upload a custom background image
+- **Day or night** — Match your device, or stay with one
 - **Font** — Choose from Lexend, Libre Baskerville, Lora, Source Sans 3, or Literata
 - **Font Size** — Small, Medium, or Large
-- **Border Style** — Accent colored borders or vibrant colored borders
 
 ### Rating Colors
 
@@ -112,10 +108,6 @@ Customize the colors for your 1-star and 5-star ratings. Ratings 2-4 (bronze, si
 ### Show Astrology
 
 Toggle sun/moon sign display in the fortune bar.
-
-### Dashboard Layout
-
-Rearrange the three info cards. On desktop you can also drag them directly.
 
 ### Security
 
@@ -137,6 +129,7 @@ Go to **Export** to download your reading data.
 
 - **Date Range** — Export all books or filter by start/end date
 - **Order** — Newest first or oldest first
+- **Include the shelf** — Books on the shelf have no dates, so a date range leaves them out
 
 ---
 
@@ -174,7 +167,7 @@ Backups include the database, cover images, and any background images you upload
 
 | Key | Action |
 |-----|--------|
-| `Escape` | Close cover image lightbox, clear search |
+| `Escape` | Close a dialog, the menu or a large cover; clear the search |
 
 ---
 
@@ -185,7 +178,6 @@ All your data stays on your machine:
 - **Database** — `data/libram.db`
 - **Cover images** — `covers/` (thumbnails in `covers/thumbs/`)
 - **Backups** — `backups/` (or cloud folder if configured)
-- **Custom backgrounds** — `web/static/user_backgrounds/`
 
 Nothing is sent to the cloud. Your reading history is yours.
 
@@ -194,8 +186,7 @@ Nothing is sent to the cloud. Your reading history is yours.
 ## Tips
 
 - **Track DNF honestly** — It's useful to know which books you abandoned and why
-- **Use Days Paused** — If life interrupts a book, log it so your pace stats stay meaningful
-- **Explore themes** — Each theme changes the entire mood of the app
+- **Use Pause** — If life interrupts a book, pause it so your pace stats stay meaningful
 - **Regular backups** — Enable auto-backup for peace of mind
 
 ---

@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% from '_book.html' import cover, star, count, move, finish_button, shelve_button, creature, eye with context %}
+
+{% block title %}Libram{% endblock %}
+
+{% macro sky_star(x, y, size, colour, cls='') -%}
+<svg class="star {{ cls }}" viewBox="0 0 24 24" width="{{ size }}" height="{{ size }}" fill="{{ colour }}" style="left: {{ x }}; top: {{ y }}"><path d="M12 2C12.6 9 15 11.4 22 12C15 12.6 12.6 15 12 22C11.4 15 9 12.6 2 12C9 11.4 11.4 9 12 2Z"></path></svg>
+{%- endmacro %}
+
+{% block sky %}
+<div class="sky" aria-hidden="true">
+    <svg class="orbits" viewBox="0 0 760 760"><circle cx="380" cy="380" r="240"></circle><circle cx="380" cy="380" r="330"></circle></svg>
+    {{ sky_star('58%', '76px', 24, 'var(--amber)') }}
+    {{ sky_star('90%', '118px', 14, 'var(--pink)') }}
+    {{ sky_star('93%', '104px', 22, 'var(--blue)', 'wide') }}
+    <span class="mote" style="left: 78%; top: 92px; color: var(--blue)"></span>
+    <span class="mote" style="left: 49%; top: 108px; color: var(--pink)"></span>
+    <span class="mote wide" style="left: 70%; top: 118px; color: var(--amber)"></span>
+    <span class="mote wide" style="left: 2%; bottom: 80px; color: var(--pink)"></span>
+</div>
+{% endblock %}
+
+{% block hero %}
+<div class="hero">
+    <section class="open-books" aria-label="Reading now">
+        {% for book in reading %}
+        <article class="now">
+            <div class="now-main">
+                {% if loop.first %}{{ creature(book) }}{% else %}{{ cover(book, titled=true) }}{% endif %}
+                <div class="now-text">
+                    <p class="now-label">{{ 'Reading now' if loop.first else 'Also reading' }}</p>
+                    <h{{ 1 if loop.first else 2 }} style="--long: {{ longest_word(book.title) }}"><a href="{{ url_for('books.view_book', book_id=book.id) }}">{{ book.title }}</a></h{{ 1 if loop.first else 2 }}>
+                    {% if book.author %}<p class="now-author">{{ book.author }}</p>{% endif %}
+                    <p class="now-line">Day {{ book.days_so_far }}, begun {{ book.date_begun_date|short_date(today) }}</p>
+                    <div class="now-actions wide-actions">{{ finish_button(book, 'btn btn-amber') }}{{ move('pause_book', book, 'Pause', 'btn btn-band') }}</div>
+                </div>
+            </div>
+            <div class="now-actions narrow-actions">{{ finish_button(book, 'btn btn-amber') }}{{ move('pause_book', book, 'Pause', 'btn btn-band') }}</div>
+        </article>
+        {% else %}
+        <div class="asleep">
+            <svg viewBox="98 2 104 104" fill="none" aria-hidden="true">{{ eye(asleep=true) }}</svg>
+            <p>{% if shelf %}Fast asleep. Wake it with something from the shelf.{% elif paused %}Fast asleep. Wake it by picking a book back up.{% else %}Fast asleep. Wake it with a book.{% endif %}</p>
+        </div>
+        {% endfor %}
+    </section>
+
+    {% if paused %}
+    <section class="set-aside" aria-label="Paused">
+        <h2>Paused</h2>
+        {% for book in paused %}
+        <article>
+            {{ cover(book) }}
+            <div>
+                <h3 class="booktitle"><a href="{{ url_for('books.view_book', book_id=book.id) }}">{{ book.title }}</a></h3>
+                <p>Since {{ book.pauses[-1].from|short_date(today) }}, after {{ count(book.days_so_far, 'day', 'days') }}</p>
+                <div class="textbtns">{{ move('resume_book', book, 'Resume', 'textbtn strong') }}{{ shelve_button(book, 'textbtn') }}</div>
+            </div>
+        </article>
+        {% endfor %}
+    </section>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block before_page %}
+<p class="fortune">{{ today.strftime('%A, %B') }} {{ today.day }}
+    {%- if show_astrology %}<span class="signs">☉&#xFE0E; in {{ astrology.sun }}&#xFE0E;, ☽&#xFE0E; in {{ astrology.moon }}&#xFE0E;</span>{% else %} &nbsp; {% endif %}
+    <q>{{ fortune }}</q></p>
+{% endblock %}
+
+{% block content %}
+<div class="home" id="home" data-tab="timeline">
+    <div class="tabs" role="group" aria-label="Show">
+        <button type="button" data-tab="timeline" aria-pressed="true">Timeline</button>
+        <button type="button" data-tab="shelf" aria-pressed="false">Shelf{% if shelf %}, {{ shelf|length }}{% endif %}</button>
+    </div>
+
+    <section class="shelf" aria-label="Shelf">
+        <div class="section-head">
+            <h2 class="grimoire">Shelf</h2>
+            {% if shelf %}<span class="quiet">{{ shelf|length }} waiting</span>{% endif %}
+        </div>
+        {% if shelf %}
+        <div class="shelf-books">
+            {% for book in shelf %}
+            <article class="shelved{{ ' more' if loop.index > 12 }}" data-find="{{ (book.title ~ ' ' ~ (book.subtitle or '') ~ ' ' ~ book.author ~ ' ' ~ (book.notes or ''))|lower }}">
+                <a class="lying" href="{{ url_for('books.view_book', book_id=book.id) }}" tabindex="-1" aria-hidden="true">{{ cover(book) }}</a>
+                <a class="standing" href="{{ url_for('books.view_book', book_id=book.id) }}" tabindex="-1" aria-hidden="true">{{ cover(book, titled=true, style='--tall: ' ~ (152 + book.id * 7 % 26) ~ 'px') }}</a>
+                <div class="shelved-text">
+                    <h3 class="booktitle"><a href="{{ url_for('books.view_book', book_id=book.id) }}">{{ book.title }}</a></h3>
+                    {% if book.author %}<p class="quiet">{{ book.author }}</p>{% endif %}
+                </div>
+                <form method="post" action="{{ url_for('books.start_book', book_id=book.id) }}">
+                    <button type="submit" class="shelved-start" aria-label="Start reading {{ book.title }}"><span class="short">Start</span><span class="long">Start reading</span></button>
+                </form>
+            </article>
+            {% endfor %}
+        </div>
+        {% if shelf|length > 12 %}<button type="button" class="textbtn" id="show-all">Show all {{ shelf|length }}</button>{% endif %}
+        {% else %}
+        <p class="bare">The shelf is bare. <a href="{{ url_for('books.add_book', place='shelf') }}">Add a book</a> when you buy one, and start it when you're ready.</p>
+        {% endif %}
+    </section>
+
+    <section class="timeline" aria-label="Timeline">
+        {% for group in year_groups %}
+        <details class="year"{{ ' open' if loop.first }}>
+            <summary><h2 class="grimoire">{{ group.year }}</h2><span class="quiet">{{ count(group.books|length, 'book', 'books') }}, {{ count(group.pages, 'page', 'pages') }} read</span></summary>
+            <div class="rows">
+                <div class="columns" aria-hidden="true"><span class="right">No.</span><span class="c-book">Book</span><span>Type</span><span>Rating</span><span>Read</span><span class="right">Pages</span></div>
+                {% for book in group.books %}
+                <a class="row" href="{{ url_for('books.view_book', book_id=book.id) }}" data-find="{{ (book.title ~ ' ' ~ (book.subtitle or '') ~ ' ' ~ book.author ~ ' ' ~ (book.notes or ''))|lower }}">
+                    <span class="number"><span class="no">No. </span>{{ book.all_time_number }}<span class="yearly">{{ book.yearly_number }} in {{ group.year }}</span></span>
+                    {{ cover(book) }}
+                    <span class="what">
+                        <span class="booktitle">{{ book.title }}</span>
+                        {% if book.subtitle %}<br><span class="subtitle">{{ book.subtitle }}</span>{% endif %}
+                        {% if book.author %}<br><span class="quiet">{{ book.author }}</span>{% endif %}
+                    </span>
+                    <span class="kind">{% if book.type_name %}<span class="type-badge" style="background-color: {{ book.type_color }}">{{ book.type_name }}</span>{% endif %}</span>
+                    <span class="rating">{% if book.status == 'abandoned' %}<span class="name quiet">Gave up</span>{% elif book.rating %}{{ star(book.rating, rating_names[book.rating]) }}<span class="name" aria-hidden="true">{{ rating_names[book.rating] }}</span>{% endif %}</span>
+                    <span class="when">
+                        {%- if book.date_finished_date -%}
+                        {{ book.date_begun_date|short_date(book.date_begun_date) }} to {{ book.date_finished_date|short_date(book.date_begun_date) }}
+                        {%- if book.status == 'abandoned' %}<span class="pace">gave up</span>{% elif book.pages_per_day %}<span class="pace">{{ book.pages_per_day }} pages a day</span>{% endif %}
+                        <span class="days">{{ count(book.active_days, 'day', 'days') }}{% if book.paused_days %}, plus {{ book.paused_days }} paused{% endif %}</span>
+                        {%- else -%}
+                        Begun {{ book.date_begun_date|short_date(book.date_begun_date) }}<span class="pace">{{ 'paused' if book.status == 'paused' else 'reading' }}</span><span class="days">{{ 'Paused' if book.status == 'paused' else 'Reading' }}</span>
+                        {%- endif -%}
+                    </span>
+                    <span class="length">{% if book.status == 'abandoned' and book.pages_completed %}{{ book.pages_completed }} of {% endif %}{{ book.pages or '' }}{% if book.pages_per_day %}<span class="days">{{ book.pages_per_day }} a day</span>{% endif %}</span>
+                </a>
+                {% endfor %}
+            </div>
+        </details>
+        {% else %}
+        <p class="bare">No books yet. The first one you start, or have already read, will begin the timeline.</p>
+        {% endfor %}
+    </section>
+    <p class="nothing bare" id="nothing" role="status">Nothing by that name on the shelf or in the timeline.</p>
+</div>
+{% include '_moves.html' %}
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/moves.js') }}"></script>
+<script src="{{ url_for('static', filename='js/creature.js') }}"></script>
+<script src="{{ url_for('static', filename='js/home.js') }}"></script>
+{% endblock %}

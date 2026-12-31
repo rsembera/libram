@@ -10,11 +10,27 @@ Patterns, gotchas, and lessons learned during Libram development. Reference for 
 
 **Deliberate asymmetry with "Books Per Month":** Books Per Month counts each book once, in its *finish* month. Pages Per Month *spreads* pages across the span. This is intentional — don't "fix" it to match. A 900-page book finished in July shouldn't make July look like a 900-page month if most of it was read in June.
 
-**Why days_paused is ignored in the split:** We only store a *count* of paused days, not *which* days. Under the only assumption the data supports (pauses spread evenly), the month proportions are unchanged — pauses scale pace (pages/day), not the page split. So the attribution uses raw calendar days from `date_begun` to `date_finished` inclusive.
+**Pauses:** Days inside a dated pause get no pages: a book read in June, paused all July and finished in August gives July nothing. The older `days_paused` count still can't be used here, because it says how many days, not which.
 
 **In-progress books are excluded:** A book with no `date_finished` has an unknown final page count, so there's nothing reliable to attribute yet. DNF books contribute `pages_completed` over their begun→finished window.
 
 **Where the logic lives:** `distribute_pages_across_months(begun, finished, pages)` in `core/database.py` is a pure function (no DB, no `self`) so it's directly unit-testable — see `test_pages_per_month.py`. `get_pages_per_month()` is thin glue: build 12 month buckets, run every finished/DNF book through the helper, drop contributions outside the window.
+
+---
+
+## Pauses: Which Days Count
+
+The day of a pause is a day off; the day of the return is a day of reading. So a pause from the 11th to the 21st is 10 days off, `(to - from).days`, and one that ends the day it began is no pause at all: `_close_pause()` deletes it, which makes Pause pressed by accident harmless. Pausing again on the day of a return reopens the same pause.
+
+Pause dates are ISO text rather than local-midnight timestamps, so day arithmetic on them never meets a clock change.
+
+**Testing the app against another database:** starting Libram deletes covers that its database doesn't mention (`cleanup_orphaned_covers()`), from the `covers/` folder beside the code. Never point `LIBRAM_DB_PATH` at a test database from a checkout with real covers; copy the checkout first. `test_shelf_and_pauses.py` switches the tidying off.
+
+---
+
+## Titles That Fit
+
+Long words ("Philosophical Investigations", on a phone) used to break mid-word beside the creature. The template passes the length of a title's longest word as `--long`, and the font size is the smaller of the intended size and what fits that word in its container (`cqi` units). The factor per letter is a little generous, for titles with a lot of m's.
 
 ---
 
@@ -167,14 +183,13 @@ Desktop mode: the login and setup pages ping `/api/session-status` so the heartb
 Settings API endpoints now validate against module-level allowlists:
 
 ```python
-VALID_THEMES = {'ink', 'slate', 'parchment', 'witching-hour', 'crimson-veil', 'terminal'}
+VALID_THEMES = {'auto', 'day', 'night'}
 VALID_FONTS = {'lexend', 'libre-baskerville', 'lora', 'source-sans', 'literata'}
-VALID_SIZES = {'s', 'm', 'l'}
-VALID_BORDERS = {'accent', 'vibrant'}
+VALID_FONT_SIZES = {'s', 'm', 'l'}
 VALID_TIMEOUTS = {'0', '15', '30', '60', '120'}
 ```
 
-Rating colors validated as hex format. Card order validated against known card IDs. Background style must be empty or `user:<an uploaded file that exists>`; book type colors must be `#RRGGBB` (both end up inside inline `style` attributes).
+Rating colors and book type colors must be `#RRGGBB` (both end up inside inline `style` attributes).
 
 ---
 
