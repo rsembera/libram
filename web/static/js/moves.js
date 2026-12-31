@@ -18,6 +18,12 @@ function outside(dialog, e) {
     return e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom;
 }
 
+const finishedOn = document.querySelector('#finish-dialog [name="on"]');
+const finishedPicker = datePickerFor(finishedOn, {
+    label: 'Finished on',
+    min: () => parseDateString(finishedOn.dataset.earliest)
+});
+
 function openMove(dialog, book) {
     const form = dialog.querySelector('form');
     form.reset();
@@ -26,7 +32,10 @@ function openMove(dialog, book) {
     dialog.querySelector('[data-title]').textContent = book.title;
 
     if (form.elements.on) {
-        form.elements.on.min = book.begun;
+        // Today, or the earliest it can be (days compare as text)
+        finishedOn.dataset.earliest = book.earliest;
+        finishedPicker.close();
+        finishedPicker.setDate(parseDateString(book.earliest > finishedOn.dataset.today ? book.earliest : finishedOn.dataset.today));
         const needsPages = dialog.querySelector('[data-needs-pages]');
         needsPages.hidden = Boolean(book.pages);
         form.elements.pages.required = !book.pages;

@@ -133,16 +133,16 @@
                 <div id="pauses">
                     {% for p in (book.pauses if book else []) %}
                     <div class="pause">
-                        <label>From <input type="date" name="pause_from" value="{{ p.from }}"></label>
-                        <label>Back on <input type="date" name="pause_to" value="{{ p.to or '' }}"></label>
+                        <div><p>From</p><input type="hidden" name="pause_from" value="{{ p.from }}"></div>
+                        <div><p>Back on</p><input type="hidden" name="pause_to" value="{{ p.to or '' }}"></div>
                         <button type="button" class="btn btn-secondary" data-remove-pause>Remove</button>
                     </div>
                     {% endfor %}
                 </div>
                 <template id="pause-row">
                     <div class="pause">
-                        <label>From <input type="date" name="pause_from"></label>
-                        <label>Back on <input type="date" name="pause_to"></label>
+                        <div><p>From</p><input type="hidden" name="pause_from"></div>
+                        <div><p>Back on</p><input type="hidden" name="pause_to"></div>
                         <button type="button" class="btn btn-secondary" data-remove-pause>Remove</button>
                     </div>
                 </template>

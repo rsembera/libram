@@ -149,21 +149,14 @@
     margin-bottom: 0.875rem;
 }
 
-.pause label { min-width: 0; font-size: 0.875rem; color: var(--muted); }
+.pause > div { min-width: 0; }
+.pause p { margin-bottom: 0.25rem; font-size: 0.875rem; color: var(--muted); }
+.pause .picker-display { padding: 0 0.75rem; white-space: nowrap; }
 .pause .btn { grid-column: 1 / -1; }
 
-.pause input[type="date"] {
-    display: block;
-    width: 100%;
-    min-width: 0;
-    height: 46px;
-    margin-top: 0.25rem;
-    padding: 0 0.625rem;
-    border: 1px solid var(--field);
-    border-radius: 0.5rem;
-    background: var(--surface);
-    color: var(--ink);
-    font-size: max(1rem, 16px);
+/* The second calendar hangs from the right, to stay on the screen */
+@media (max-width: 768px) {
+    .pause > div:nth-child(2) .picker-dropdown { left: auto !important; right: 0 !important; }
 }
 
 @media (max-width: 639px) {

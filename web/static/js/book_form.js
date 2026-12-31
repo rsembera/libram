@@ -125,12 +125,15 @@ document.addEventListener('DOMContentLoaded', function() {
         initDatePicker('date-begun-picker', {
             initialDate: parseDateString(begun.value),
             placeholder: 'Pick a day',
+            label: 'Begun',
             onSelect: date => { begun.value = formatDateForServer(date); }
         });
         initDatePicker('date-finished-picker', {
             initialDate: finished.value ? parseDateString(finished.value) : null,
             placeholder: place ? 'Pick a day' : 'Still reading',
             allowClear: true,
+            label: 'Finished',
+            startAt: () => parseDateString(begun.value),
             onSelect: date => { finished.value = date ? formatDateForServer(date) : ''; }
         });
 
@@ -146,10 +149,21 @@ document.addEventListener('DOMContentLoaded', function() {
         gaveUp.addEventListener('change', showGaveUp);
         if (gaveUp.checked) showGaveUp();
 
+        // A pause opens on the month the book was begun, or the pause was
         const pauses = el('pauses');
+        const dress = function(row) {
+            const [from, to] = row.querySelectorAll('input');
+            const dates = { placeholder: 'Pick a day', short: true, allowClear: true };
+            const begunDay = () => parseDateString(begun.value);
+            const fromDay = () => parseDateString(from.value) || begunDay();
+            datePickerFor(from, { ...dates, label: 'Paused from', min: begunDay, startAt: begunDay });
+            datePickerFor(to, { ...dates, label: 'Back on', min: fromDay, startAt: fromDay });
+        };
+        pauses.querySelectorAll('.pause').forEach(dress);
         el('add-pause').addEventListener('click', function() {
             pauses.append(el('pause-row').content.cloneNode(true));
-            pauses.lastElementChild.querySelector('input').focus();
+            dress(pauses.lastElementChild);
+            pauses.lastElementChild.querySelector('.picker-display').focus();
         });
         pauses.addEventListener('click', function(e) {
             const remove = e.target.closest('[data-remove-pause]');

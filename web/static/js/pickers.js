@@ -5,6 +5,15 @@
  * 
  * Usage:
  *   initDatePicker('containerId', { onSelect: (date) => {} })
+ *   datePickerFor(hiddenInput, { ... })   keeps the input's value itself
+ *
+ * Options: initialDate, placeholder, allowClear; label (what it is a date of,
+ * for a screen reader); short ("Dec 31, 2026"); min and startAt, functions
+ * returning the first day that can be picked and the month an empty picker
+ * opens on.
+ *
+ * Keys, once open: arrows for the day, Page Up and Down for the month, Enter
+ * to pick, Escape to close.
  */
 
 // ============================================================
@@ -31,7 +40,11 @@ class DatePicker {
             onSelect: options.onSelect || (() => {}),
             initialDate: options.initialDate || null,
             placeholder: options.placeholder || 'Select date',
-            allowClear: options.allowClear || false
+            allowClear: options.allowClear || false,
+            label: options.label || '',
+            short: options.short || false,
+            min: options.min || (() => null),
+            startAt: options.startAt || (() => null)
         };
         
         this.selectedDate = this.options.initialDate;
@@ -43,6 +56,7 @@ class DatePicker {
             this.viewYear = now.getFullYear();
             this.viewMonth = now.getMonth();
         }
+        this.cursor = null; // the day the keyboard is on, while open
         this.currentView = 'days';
         this.yearsPageStart = Math.floor(this.viewYear / 16) * 16;
         
@@ -53,7 +67,7 @@ class DatePicker {
     render() {
         this.container.innerHTML = `
             <div class="picker-wrapper">
-                <div class="picker-display" tabindex="0">
+                <div class="picker-display" tabindex="0" role="button" aria-haspopup="true" aria-expanded="false">
                     <span class="picker-display-value"></span>
                     <svg class="picker-display-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
@@ -76,7 +90,7 @@ class DatePicker {
 
     updateDisplay() {
         if (this.selectedDate) {
-            const month = PICKER_CONFIG.monthsFull[this.selectedDate.getMonth()];
+            const month = PICKER_CONFIG[this.options.short ? 'months' : 'monthsFull'][this.selectedDate.getMonth()];
             const day = this.selectedDate.getDate();
             const year = this.selectedDate.getFullYear();
             this.displayValue.textContent = `${month} ${day}, ${year}`;
@@ -85,6 +99,16 @@ class DatePicker {
             this.displayValue.textContent = this.options.placeholder;
             this.displayValue.classList.add('picker-display-placeholder');
         }
+        this.say(this.displayValue.textContent);
+    }
+    
+    say(text) {
+        if (this.options.label) this.display.setAttribute('aria-label', `${this.options.label}: ${text}`);
+    }
+    
+    tooEarly(date) {
+        const min = this.options.min();
+        return Boolean(min) && date < min;
     }
     
     setDate(date, triggerCallback = true) {
@@ -231,7 +255,8 @@ class DatePicker {
         // Previous month's trailing days
         for (let i = startDayOfWeek - 1; i >= 0; i--) {
             const day = prevMonthLastDay - i;
-            html += `<div class="picker-cell other-month" data-day="${day}" data-month-offset="-1">${day}</div>`;
+            const off = this.tooEarly(new Date(this.viewYear, this.viewMonth - 1, day)) ? ' disabled' : '';
+            html += `<div class="picker-cell other-month${off}" data-day="${day}" data-month-offset="-1">${day}</div>`;
         }
         
         // Current month days
@@ -240,6 +265,9 @@ class DatePicker {
             let classes = 'picker-cell';
             if (dateStr === selectedStr) classes += ' selected';
             if (dateStr === todayStr) classes += ' today';
+            const date = new Date(this.viewYear, this.viewMonth, day);
+            if (this.cursor && +date === +this.cursor) classes += ' at';
+            if (this.tooEarly(date)) classes += ' disabled';
             
             html += `<div class="${classes}" data-day="${day}">${day}</div>`;
         }
@@ -263,10 +291,21 @@ class DatePicker {
         });
         
         this.display.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                this.toggle();
+            const open = this.dropdown.classList.contains('show');
+            const steps = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [0, -7], ArrowDown: [0, 7],
+                            PageUp: [-1, 0], PageDown: [1, 0] };
+            if (open && e.key in steps) {
+                this.moveCursor(...steps[e.key]);
+            } else if (e.key === 'Enter' || e.key === ' ') {
+                if (open && this.cursor) this.pick(this.cursor); else this.toggle();
+            } else if (open && e.key === 'Escape') {
+                e.stopPropagation();
+                this.close();
+            } else {
+                if (e.key === 'Tab') this.close();
+                return;
             }
+            e.preventDefault();
         });
         
         this.dropdown.addEventListener('click', (e) => {
@@ -306,17 +345,37 @@ class DatePicker {
                 }
                 
                 const day = parseInt(target.dataset.day);
-                this.selectedDate = new Date(year, month, day);
-                this.viewYear = year;
-                this.viewMonth = month;
-                
-                this.updateDisplay();
-                this.close();
-                this.options.onSelect(this.selectedDate);
+                this.pick(new Date(year, month, day));
             }
         });
         
         document.addEventListener('click', () => this.close());
+        document.addEventListener('picker:open', e => { if (e.detail !== this) this.close(); });
+    }
+    
+    pick(date) {
+        if (this.tooEarly(date)) return;
+        this.close();
+        this.setDate(date);
+    }
+    
+    // From the day the keyboard is on, or the one picked, or the first in view
+    moveCursor(months, days) {
+        let day = this.cursor;
+        if (!day) {
+            const picked = this.selectedDate;
+            const inView = picked && picked.getFullYear() === this.viewYear && picked.getMonth() === this.viewMonth;
+            day = inView ? picked : new Date(this.viewYear, this.viewMonth, 1);
+            if (!inView) months = days = 0;
+        }
+        // A month on from the 31st is the last day of a shorter month
+        const last = new Date(day.getFullYear(), day.getMonth() + months + 1, 0).getDate();
+        this.cursor = new Date(day.getFullYear(), day.getMonth() + months, Math.min(day.getDate(), last) + days);
+        this.viewYear = this.cursor.getFullYear();
+        this.viewMonth = this.cursor.getMonth();
+        this.currentView = 'days';
+        this.renderView();
+        this.say(this.cursor.toDateString());
     }
     
     handleAction(action) {
@@ -372,13 +431,26 @@ class DatePicker {
     }
     
     open() {
-        document.querySelectorAll('.picker-dropdown.show').forEach(d => d.classList.remove('show'));
+        // Any other picker closes itself, on this
+        document.dispatchEvent(new CustomEvent('picker:open', { detail: this }));
+        const start = this.selectedDate || this.options.startAt();
+        if (start) {
+            this.viewYear = start.getFullYear();
+            this.viewMonth = start.getMonth();
+        }
+        this.currentView = 'days';
         this.dropdown.classList.add('show');
+        this.display.setAttribute('aria-expanded', 'true');
         this.renderView();
+        if (this.container.closest('dialog')) this.dropdown.scrollIntoView({ block: 'nearest' });
     }
     
     close() {
+        if (!this.dropdown.classList.contains('show')) return;
+        this.cursor = null;
         this.dropdown.classList.remove('show');
+        this.display.setAttribute('aria-expanded', 'false');
+        this.updateDisplay();
     }
 }
 
@@ -399,6 +471,16 @@ function initDatePicker(containerId, options = {}) {
     const picker = new DatePicker(container, options);
     pickerInstances[containerId] = picker;
     return picker;
+}
+
+function datePickerFor(input, options = {}) {
+    const box = document.createElement('div');
+    input.after(box);
+    return new DatePicker(box, {
+        ...options,
+        initialDate: parseDateString(input.value),
+        onSelect: date => { input.value = formatDateForServer(date); }
+    });
 }
 
 function getPicker(containerId) {

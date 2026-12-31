@@ -3,6 +3,8 @@
 
 {% block title %}{{ book.title }} - Libram{% endblock %}
 
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/pickers.css') }}">{% endblock %}
+
 {% block content %}
 <article class="bookpage">
     {% if has_cover(book) %}
@@ -58,5 +60,6 @@
 {% endblock %}
 
 {% block extra_js %}
+<script src="{{ url_for('static', filename='js/pickers.js') }}"></script>
 <script src="{{ url_for('static', filename='js/moves.js') }}"></script>
 {% endblock %}

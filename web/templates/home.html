@@ -89,6 +89,8 @@
     <q>{{ fortune }}</q></p>
 {% endblock %}
 
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/pickers.css') }}">{% endblock %}
+
 {% block content %}
 <div class="home" id="home" data-tab="timeline">
     <div class="tabs" role="group" aria-label="Show">
@@ -164,6 +166,7 @@
 {% endblock %}
 
 {% block extra_js %}
+<script src="{{ url_for('static', filename='js/pickers.js') }}"></script>
 <script src="{{ url_for('static', filename='js/moves.js') }}"></script>
 <script src="{{ url_for('static', filename='js/creature.js') }}"></script>
 <script src="{{ url_for('static', filename='js/home.js') }}"></script>

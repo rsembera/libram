@@ -7,8 +7,8 @@
         <input type="hidden" name="from" value="home">
         <h2 id="finish-title">Finished <span data-title></span>?</h2>
         <div class="form-group">
-            <label for="finish-on">Finished on</label>
-            <input type="date" id="finish-on" name="on" value="{{ today }}" required>
+            <p class="plainlabel">Finished on</p>
+            <input type="hidden" name="on" value="{{ today }}" data-today="{{ today }}">
         </div>
         <div class="form-group" data-needs-pages>
             <label for="finish-pages">How many pages is it?</label>

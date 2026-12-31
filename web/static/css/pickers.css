@@ -201,18 +201,22 @@
 
 .picker-cell.selected {
     background: var(--accent-primary);
-    color: white;
+    color: var(--page);
     font-weight: 700;
 }
 
 .picker-cell.selected:hover {
-    background: var(--accent-secondary);
-    border-color: var(--accent-secondary);
+    background: var(--accent-primary);
 }
 
 .picker-cell.today {
     border-color: var(--accent-primary);
     font-weight: 700;
+}
+
+.picker-cell.at {
+    outline: 3px solid var(--amber);
+    outline-offset: -1px;
 }
 
 .picker-cell.other-month {
@@ -282,6 +286,16 @@
     .picker-container {
         width: 100%;
     }
+}
+
+/* In a dialog the calendar opens in place, and the dialog grows to hold it */
+dialog .picker-dropdown {
+    position: static;
+    min-width: 0;
+    max-width: none;
+    margin-top: 0.5rem;
+    padding: 0.75rem;
+    box-shadow: none;
 }
 
 /* Prevent text selection during interaction */

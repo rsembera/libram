@@ -28,7 +28,9 @@
 
 {# Buttons that open a dialog first (see _moves.html). #}
 {% macro finish_button(book, cls, origin='home') -%}
-<button type="button" class="{{ cls }}" data-dialog="finish-dialog" data-action="{{ url_for('books.finish_book', book_id=book.id) }}" data-from="{{ origin }}" data-title="{{ book.title }}" data-begun="{{ book.date_begun_date }}" data-pages="{{ book.pages or '' }}">Finish</button>
+{# Not before it was begun, nor before the last pause was over #}
+{%- set earliest = (book.pauses[-1].to or book.pauses[-1].from) if book.pauses else book.date_begun_date -%}
+<button type="button" class="{{ cls }}" data-dialog="finish-dialog" data-action="{{ url_for('books.finish_book', book_id=book.id) }}" data-from="{{ origin }}" data-title="{{ book.title }}" data-earliest="{{ earliest }}" data-pages="{{ book.pages or '' }}">Finish</button>
 {%- endmacro %}
 
 {% macro shelve_button(book, cls, origin='home') -%}
