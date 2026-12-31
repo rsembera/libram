@@ -4,7 +4,7 @@ All notable changes to Libram, organized by date.
 
 ---
 
-## December 31, 2026 — Version 2.1, "Le Guin"
+## December 31, 2026 — Version 2.1, "P.K. Dick"
 
 The rest of the pages in the new look, colours to choose from, and backups that meet every rule the sibling apps share.
 
