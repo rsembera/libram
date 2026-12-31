@@ -264,6 +264,13 @@ class Database:
     # BOOK CRUD OPERATIONS
     # =========================================================================
     
+    def next_book_id(self) -> int:
+        """The id the next book will probably get. Only for show: it picks the
+        cloth cover the add form previews, so the book keeps it once added."""
+        cursor = self.conn.cursor()
+        cursor.execute("SELECT COALESCE(MAX(id), 0) + 1 FROM books")
+        return cursor.fetchone()[0]
+    
     def add_book(self, title: str, author: str = '', pages: Optional[int] = None, 
                  date_begun: Optional[date] = None, date_finished: Optional[date] = None,
                  days_paused: int = 0, rating: int = 0, 

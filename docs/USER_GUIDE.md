@@ -35,8 +35,8 @@ Click **Add book** and choose where it goes:
 
 You can add cover art two ways:
 
-1. **ISBN Lookup** — Enter the ISBN and click Find Cover. Libram fetches the cover, title, author, and page count from Open Library (only populates empty fields).
-2. **Upload** — Click "Upload Cover" to add your own image.
+1. **ISBN lookup** — Enter the ISBN and click **Look it up**. Libram fetches the cover, title, author and page count from Open Library. It only fills in fields you have left empty.
+2. **Upload** — Click **Upload a cover** to add your own image.
 
 A book with no cover art gets a cloth binding with an emblem of its own.
 
@@ -50,7 +50,7 @@ A book with no cover art gets a cloth binding with an emblem of its own.
 - **Finish** asks for the day and a rating. If you gave up on the book, tick the box and say how far you got; it won't count toward your ratings or your average pace
 - **Back to shelf** is for "not now, start fresh someday". It wipes the dates, pauses, rating and numbers. Your notes stay
 
-Forgot to press Pause? Open the book, click **Edit**, and add the pause with its dates. **Other Days Paused** is for days off you don't have dates for.
+Forgot to press Pause? Open the book, click **Edit**, open **Time off from it**, and add the pause with its dates. **Other days off** is for days off you don't have dates for.
 
 ---
 

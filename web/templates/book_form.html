@@ -1,198 +1,135 @@
 {% extends "base.html" %}
-{% from '_book.html' import rating_choice %}
+{% from '_book.html' import cover, creature, rating_choice with context %}
+{% set adding = mode == 'add' %}
+{# What the creature holds: the book as it stands, or a blank one waiting for
+   its title. book_form.js keeps it in step with what is typed. #}
+{% set held = {'id': book_id or next_id, 'title': book.title if book else '', 'cover_filename': book.cover_filename if book else None} %}
 
-{% block title %}{{ 'Edit Book' if mode == 'edit' else 'Add Book' }} - Libram{% endblock %}
+{% block title %}{{ 'Add a book' if adding else 'Edit ' ~ held.title }} - Libram{% endblock %}
 
 {% block extra_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/book_form.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/pickers.css') }}">
 {% endblock %}
 
-{% block content %}
-
-<div class="form-card">
-    <div class="form-header">
-        <h2>
-            <i class="ph ph-{{ 'pencil-simple' if mode == 'edit' else 'plus' }} page-icon"></i>
-            {{ 'Edit Book' if mode == 'edit' else 'Add Book' }}
-        </h2>
+{# The controls up here belong to the form below: each has form="book-form". #}
+{% block hero %}
+<div class="bring">
+    {{ creature(held) }}
+    <div class="bring-text">
+        <p class="now-label">{{ 'Add a book' if adding else 'Editing' }}</p>
+        <h1 style="--long: {{ 8 if adding else longest_word(held.title) }}">{{ 'What have you brought it?' if adding else held.title }}</h1>
+        <div class="bring-controls">
+            <label for="isbn">ISBN</label>
+            <div class="isbn-row">
+                <input type="text" id="isbn" name="isbn" form="book-form" value="{{ book.isbn if book and book.isbn else '' }}"
+                       placeholder="By the barcode" autocomplete="off" aria-describedby="cover-news">
+                <button type="button" class="btn btn-amber" id="isbn-search-btn">Look it up</button>
+            </div>
+            <p class="cover-news" id="cover-news" role="status">{{ 'Fills in the title, author, pages and cover for you.' if adding else 'Finds a cover, and fills in anything left blank.' }}</p>
+            <div class="cover-buttons">
+                <span>
+                    <input type="file" id="cover-file" class="visually-hidden" accept="image/*">
+                    <label for="cover-file" class="textbtn">Upload a cover</label>
+                </span>
+                <button type="button" class="textbtn" id="remove-cover"{{ ' hidden' if not has_cover(held) }}>Remove the cover</button>
+            </div>
+        </div>
     </div>
-    
+</div>
+{% endblock %}
+
+{% block content %}
+<template id="cloth-cover">{{ cover({'id': held.id, 'title': ''}, titled=true) }}</template>
+
+<form method="post" id="book-form" class="bookform" enctype="multipart/form-data" data-dirty-guard>
+    <input type="hidden" id="cover_filename" name="cover_filename" value="{{ held.cover_filename or '' }}">
+
     {% if errors %}
-    <div class="error-box">
-        <ul>
-            {% for error in errors %}
-            <li>{{ error }}</li>
-            {% endfor %}
-        </ul>
+    <div class="error-box" role="alert">
+        <ul>{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul>
     </div>
     {% endif %}
-    
-    <form method="post" id="book-form" enctype="multipart/form-data" data-dirty-guard>
-        {% if mode == 'add' %}
-        <div class="form-group">
-            <fieldset class="choice" id="place">
-                <legend class="visually-hidden">Where does it go?</legend>
-                <label><input type="radio" name="place" value="shelf"{{ ' checked' if place == 'shelf' }}>Shelf</label>
-                <label><input type="radio" name="place" value="reading"{{ ' checked' if place == 'reading' }}>Reading now</label>
-                <label><input type="radio" name="place" value="finished"{{ ' checked' if place == 'finished' }}>Already read</label>
-            </fieldset>
-        </div>
-        {% endif %}
-        
-        <!-- Cover Art Section -->
-        <div class="cover-section">
-            <div class="cover-preview-container">
-                <div class="cover-preview" id="cover-preview">
-                    {% if book and book.cover_filename %}
-                    <img src="{{ url_for('covers.serve_cover', filename=book.cover_filename) }}" alt="Cover">
-                    {% else %}
-                    <div class="cover-placeholder">
-                        <i class="ph ph-book-open"></i>
-                        <span>No cover</span>
-                    </div>
-                    {% endif %}
-                </div>
-                {% if book and book.cover_filename %}
-                <button type="button" class="btn btn-sm btn-danger-light remove-cover-btn" onclick="removeCover()">
-                    <i class="ph ph-x"></i> Remove
-                </button>
-                {% endif %}
+
+    {% if adding %}
+    <fieldset class="choice" id="place">
+        <legend class="visually-hidden">Where does it go?</legend>
+        <label><input type="radio" name="place" value="shelf" data-submit="Put it on the shelf"{{ ' checked' if place == 'shelf' }}>Shelf</label>
+        <label><input type="radio" name="place" value="reading" data-submit="Start reading"{{ ' checked' if place == 'reading' }}>Reading now</label>
+        <label><input type="radio" name="place" value="finished" data-submit="Add to the timeline"{{ ' checked' if place == 'finished' }}>Already read</label>
+    </fieldset>
+    {% endif %}
+
+    <section class="part">
+        <h2 class="grimoire">The book</h2>
+        <div>
+            <div class="form-group">
+                <label for="title">Title</label>
+                <input type="text" id="title" name="title" class="title-field" value="{{ held.title }}" autocomplete="off" required{{ ' autofocus' if adding }}>
             </div>
-            <div class="cover-controls">
+            <div class="form-group">
+                <label for="subtitle">Subtitle</label>
+                <input type="text" id="subtitle" name="subtitle" class="subtitle-field" value="{{ book.subtitle or '' if book else '' }}" autocomplete="off">
+            </div>
+            <div class="author-row">
                 <div class="form-group">
-                    <label for="isbn">ISBN</label>
-                    <div class="isbn-row">
-                        <input type="text" id="isbn" name="isbn" 
-                               value="{{ book.isbn if book and book.isbn else '' }}"
-                               placeholder="978-0-123456-78-9" inputmode="text" autocomplete="off"
-                               onkeydown="if(event.key==='Enter'){event.preventDefault(); searchCover();}">
-                        <button type="button" class="btn btn-secondary" id="isbn-search-btn" onclick="searchCover()">
-                            <i class="ph ph-magnifying-glass"></i> Find Cover
-                        </button>
-                    </div>
+                    <label for="author">Author</label>
+                    <input type="text" id="author" name="author" value="{{ book.author or '' if book else '' }}" autocomplete="off">
                 </div>
-                <div class="upload-row">
-                    <span class="or-divider">or</span>
-                    <label class="btn btn-secondary upload-btn">
-                        <i class="ph ph-upload"></i> Upload Cover
-                        <input type="file" id="cover-file" accept="image/*" onchange="uploadCover(this)" hidden>
-                    </label>
+                <div class="form-group">
+                    <label for="pages">Pages</label>
+                    <input type="number" id="pages" name="pages" value="{{ book.pages or '' if book else '' }}" inputmode="numeric" min="1">
                 </div>
             </div>
-            <input type="hidden" id="cover_filename" name="cover_filename" 
-                   value="{{ book.cover_filename if book and book.cover_filename else '' }}">
+            {% if book_types %}
+            <fieldset class="kinds">
+                <legend>Type</legend>
+                {% for t in book_types %}
+                <label style="--kind: {{ t.color }}"><input type="radio" name="type_id" value="{{ t.id }}"{{ ' checked' if book and book.type_id == t.id }}><span>{{ t.name }}</span></label>
+                {% endfor %}
+                <label class="none"><input type="radio" name="type_id" value=""{{ ' checked' if not (book and book.type_id) }}><span>None</span></label>
+            </fieldset>
+            {% endif %}
         </div>
-        
-        <!-- Title -->
-        <div class="form-group">
-            <label for="title">Title</label>
-            <input type="text" id="title" name="title" 
-                   value="{{ book.title if book else '' }}"
-                   placeholder="Book title"
-                   required autofocus>
-        </div>
-        
-        <!-- Subtitle -->
-        <div class="form-group">
-            <label for="subtitle">Subtitle</label>
-            <input type="text" id="subtitle" name="subtitle" 
-                   value="{{ book.subtitle if book else '' }}"
-                   placeholder="Optional subtitle">
-        </div>
-        
-        <!-- Author & Pages -->
-        <div class="form-row">
-            <div class="form-group">
-                <label for="author">Author</label>
-                <input type="text" id="author" name="author" 
-                       value="{{ book.author if book else '' }}"
-                       placeholder="Author name">
-            </div>
-            <div class="form-group">
-                <label for="pages">Pages</label>
-                <input type="number" id="pages" name="pages" 
-                       value="{{ book.pages if book else '' }}"
-                       placeholder="Number of pages"
-                       inputmode="numeric" min="1">
-            </div>
-        </div>
-        
-        <!-- Type -->
-        <div class="form-row-half">
-            <div class="form-group">
-                <label>Type</label>
-                <input type="hidden" id="type_id" name="type_id" value="{{ book.type_id if book and book.type_id else '' }}">
-                <div class="custom-dropdown" id="type-dropdown">
-                    <button type="button" class="custom-dropdown-trigger" onclick="toggleTypeDropdown()">
-                        <span id="type-selected-text">
-                            {% if book and book.type_id %}
-                                {% for t in book_types %}
-                                    {% if t.id == book.type_id %}
-                                        <span class="type-badge" style="background-color: {{ t.color }};">{{ t.name }}</span>
-                                    {% endif %}
-                                {% endfor %}
-                            {% else %}
-                                <span class="type-placeholder">Select type...</span>
-                            {% endif %}
-                        </span>
-                        <i class="ph ph-caret-down"></i>
-                    </button>
-                    <div class="custom-dropdown-menu">
-                        {% for t in book_types %}
-                        <div class="custom-dropdown-option" data-value="{{ t.id }}" data-color="{{ t.color }}" data-bubble="{{ t.bubble_color }}" onclick="selectType(this)">
-                            <span class="type-badge" style="background-color: {{ t.color }};">{{ t.name }}</span>
-                        </div>
-                        {% endfor %}
-                    </div>
-                </div>
-            </div>
-        </div>
-        
-        {% if place != 'shelf' or mode == 'add' %}
-        <!-- Reading: dates, pauses, how it ended. When adding, the choice at
-             the top decides which of these show (data-when). -->
-        <div id="progress">
+    </section>
+
+    {% if adding or place != 'shelf' %}
+    {# Dates, rating, pauses. When adding, the choice at the top decides which
+       of these show (data-when). #}
+    <section class="part" id="progress" data-when="reading finished">
+        <h2 class="grimoire">The reading</h2>
+        <div>
             <div class="form-row">
-                <div class="form-group" data-when="reading finished">
-                    <label>Date Begun</label>
+                <div class="form-group">
+                    <p class="plainlabel">Begun</p>
                     <div id="date-begun-picker"></div>
-                    <input type="hidden" name="date_begun" id="date-begun-value" 
-                           value="{{ book.date_begun_date.strftime('%Y-%m-%d') if book and book.date_begun_date else '' }}">
+                    <input type="hidden" name="date_begun" id="date-begun-value" value="{{ book.date_begun_date or '' if book else '' }}">
                 </div>
                 <div class="form-group" data-when="finished">
-                    <label>Date Finished</label>
+                    <p class="plainlabel">Finished</p>
                     <div id="date-finished-picker"></div>
-                    <input type="hidden" name="date_finished" id="date-finished-value"
-                           value="{{ book.date_finished_date.strftime('%Y-%m-%d') if book and book.date_finished_date else '' }}">
-                    {% if mode == 'edit' %}<small class="helper-text">Leave blank if still reading</small>{% endif %}
+                    <input type="hidden" name="date_finished" id="date-finished-value" value="{{ book.date_finished_date or '' if book else '' }}">
+                    {% if not adding %}<small class="helper-text">Leave blank if still reading</small>{% endif %}
                 </div>
             </div>
-            
+
             <div class="form-group" data-when="finished">
                 {{ rating_choice(rating_names, book.rating if book else 0) }}
             </div>
-            
-            <div class="form-group" data-when="finished">
+
+            <div class="form-group gave-up" data-when="finished">
                 <label class="checkbox-label">
-                    <input type="checkbox" id="did_not_finish" name="did_not_finish" value="1"
-                           {{ 'checked' if book and book.did_not_finish else '' }}
-                           onchange="handleDnfChange(this)">
-                    <span>Did not finish</span>
+                    <input type="checkbox" id="did_not_finish" name="did_not_finish" value="1"{{ ' checked' if book and book.did_not_finish }}>
+                    <span>I gave up on it</span>
                 </label>
-                <div class="form-row-half" id="pages-completed-group" {{ '' if book and book.did_not_finish else 'hidden' }}>
-                    <div class="form-group pages-read">
-                        <label for="pages_completed">Pages Read</label>
-                        <input type="number" id="pages_completed" name="pages_completed" 
-                               value="{{ book.pages_completed if book and book.pages_completed else '' }}"
-                               inputmode="numeric" min="0">
-                    </div>
+                <div id="pages-completed-group"{{ ' hidden' if not (book and book.did_not_finish) }}>
+                    <label for="pages_completed">How many pages did you read?</label>
+                    <input type="number" id="pages_completed" name="pages_completed" value="{{ book.pages_completed or '' if book else '' }}" inputmode="numeric" min="0">
                 </div>
             </div>
-            
-            <!-- Pauses -->
-            <div class="form-group" data-when="finished">
-                <p class="plainlabel">Pauses</p>
+
+            <details class="time-off" data-when="finished"{{ ' open' if book and (book.pauses or book.days_paused) }}>
+                <summary>Time off from it</summary>
                 <div id="pauses">
                     {% for p in (book.pauses if book else []) %}
                     <div class="pause">
@@ -210,46 +147,36 @@
                     </div>
                 </template>
                 <button type="button" class="textbtn" id="add-pause">Add a pause</button>
-                {% if mode == 'edit' %}<small class="helper-text">Leave "Back on" blank if the book is still paused</small>{% endif %}
-            </div>
-            
-            <div class="form-row-half">
-                <div class="form-group" data-when="finished">
-                    <label for="days_paused">Other Days Paused</label>
-                    <input type="number" id="days_paused" name="days_paused" 
-                           value="{{ book.days_paused if book and book.days_paused else '' }}"
-                           placeholder="0" inputmode="numeric" min="0">
-                    <small class="helper-text">Days off you don't have dates for</small>
+                {% if not adding %}<small class="helper-text">Leave "Back on" blank if the book is still paused</small>{% endif %}
+                <div class="form-group other-days">
+                    <label for="days_paused">Other days off</label>
+                    <input type="number" id="days_paused" name="days_paused" value="{{ book.days_paused or '' if book else '' }}" placeholder="0" inputmode="numeric" min="0">
+                    <small class="helper-text">Ones you don't have dates for</small>
                 </div>
-            </div>
+            </details>
         </div>
-        {% endif %}
-        
-        <!-- Notes -->
-        <div class="form-group">
-            <label for="notes">Notes</label>
-            <textarea id="notes" name="notes" rows="4" 
-                      placeholder="Optional notes about this book...">{{ book.notes if book else '' }}</textarea>
+    </section>
+    {% endif %}
+
+    <section class="part">
+        <h2 class="grimoire"><label for="notes">Notes</label></h2>
+        <div>
+            <textarea id="notes" name="notes" rows="4" placeholder="{{ 'Who told you about it? Why this one?' if adding else 'What did you make of it?' }}">{{ book.notes or '' if book else '' }}</textarea>
         </div>
-        
-        <!-- Actions -->
-        <div class="form-actions">
-            {% if mode == 'edit' %}
-            <button type="button" class="btn btn-danger" onclick="confirmDelete()">
-                <i class="ph ph-trash"></i> Delete
-            </button>
+    </section>
+
+    <div class="form-actions">
+        {% if not adding %}<button type="button" class="btn btn-danger-light" id="delete-open">Delete</button>{% endif %}
+        <div class="actions-right">
+            <a href="{{ url_for('books.index') if adding else url_for('books.view_book', book_id=book_id) }}" class="btn btn-secondary">Cancel</a>
+            {% if adding %}
+            <button type="submit" class="btn btn-primary" id="submit">Add book</button>
+            {% else %}
+            <button type="submit" class="btn btn-primary" data-dirty-save data-dirty-label="Save Changes">Save Changes</button>
             {% endif %}
-            <div class="actions-right">
-                <a href="{{ url_for('books.view_book', book_id=book_id) if mode == 'edit' else url_for('books.index') }}" class="btn btn-secondary">Cancel</a>
-                {% if mode == 'edit' %}
-                <button type="submit" class="btn btn-primary" data-dirty-save data-dirty-label="Save Changes">Save Changes</button>
-                {% else %}
-                <button type="submit" class="btn btn-primary">Add Book</button>
-                {% endif %}
-            </div>
         </div>
-    </form>
-</div>
+    </div>
+</form>
 
 <!-- Unsaved Changes Modal (wired by form-guard.js) -->
 <div id="unsaved-changes-modal" class="modal">
@@ -263,329 +190,23 @@
     </div>
 </div>
 
-<!-- Delete Confirmation Modal -->
-{% if mode == 'edit' %}
-<div id="delete-modal" class="modal">
-    <div class="modal-content">
-        <h3>Delete Book?</h3>
-        <p>Are you sure you want to delete "{{ book.title }}"? This cannot be undone.</p>
-        <div class="modal-actions">
-            <button type="button" class="btn btn-secondary" onclick="closeDeleteModal()">Cancel</button>
-            <form method="post" style="display: inline;">
-                <input type="hidden" name="action" value="delete">
-                <button type="submit" class="btn btn-danger">Delete</button>
-            </form>
-        </div>
-    </div>
-</div>
+{% if not adding %}
+<dialog id="delete-dialog" aria-labelledby="delete-title">
+    <h2 id="delete-title">Delete "{{ held.title }}"?</h2>
+    <p>Its dates, rating, notes and cover go with it. This cannot be undone.</p>
+    <form method="post" class="dialog-actions">
+        <input type="hidden" name="action" value="delete">
+        <button type="button" class="btn btn-secondary" id="delete-cancel">Keep it</button>
+        <button type="submit" class="btn btn-danger">Delete</button>
+    </form>
+</dialog>
 {% endif %}
-
-<!-- Message Modal -->
-<div id="message-modal" class="modal">
-    <div class="modal-content">
-        <h3 id="message-modal-title">Notice</h3>
-        <p id="message-modal-text"></p>
-        <div class="modal-actions">
-            <button type="button" class="btn btn-primary" onclick="closeMessageModal()">OK</button>
-        </div>
-    </div>
-</div>
-
 {% endblock %}
 
 {% block extra_js %}
+<script src="{{ url_for('static', filename='js/creature.js') }}"></script>
 <script src="{{ url_for('static', filename='js/pickers.js') }}"></script>
-<script>
-// Auto-grow Notes textarea to fit its content
-document.addEventListener('DOMContentLoaded', function() {
-    const notes = document.getElementById('notes');
-    if (!notes) return;
-    const fit = () => {
-        notes.style.height = 'auto';
-        // scrollHeight excludes borders; add them back so no scrollbar appears
-        const borders = notes.offsetHeight - notes.clientHeight;
-        notes.style.height = (notes.scrollHeight + borders) + 'px';
-    };
-    notes.addEventListener('input', fit);
-    window.addEventListener('resize', fit);
-    fit();
-});
-
-// Initialize date pickers (a book on the shelf has no dates to edit)
-document.addEventListener('DOMContentLoaded', function() {
-    if (!document.getElementById('progress')) return;
-    // Date Begun picker
-    const begunInitial = document.getElementById('date-begun-value').value;
-    initDatePicker('date-begun-picker', {
-        initialDate: begunInitial ? parseDateString(begunInitial) : new Date(),
-        placeholder: 'Select date begun',
-        onSelect: function(date) {
-            document.getElementById('date-begun-value').value = formatDateForServer(date);
-        }
-    });
-    // Set initial hidden value if default date used
-    if (!begunInitial) {
-        document.getElementById('date-begun-value').value = formatDateForServer(new Date());
-    }
-    
-    // Date Finished picker (with clear option)
-    const finishedInitial = document.getElementById('date-finished-value').value;
-    initDatePicker('date-finished-picker', {
-        initialDate: finishedInitial ? parseDateString(finishedInitial) : null,
-        placeholder: document.getElementById('place') ? 'Select date finished' : 'Still reading...',
-        allowClear: true,
-        onSelect: function(date) {
-            document.getElementById('date-finished-value').value = date ? formatDateForServer(date) : '';
-        }
-    });
-});
-
-// Delete modal functions
-function confirmDelete() {
-    document.getElementById('delete-modal').style.display = 'flex';
-}
-
-function closeDeleteModal() {
-    document.getElementById('delete-modal').style.display = 'none';
-}
-
-document.getElementById('delete-modal')?.addEventListener('click', function(e) {
-    if (e.target === this) {
-        closeDeleteModal();
-    }
-});
-
-// Message modal functions
-function showMessage(title, text) {
-    document.getElementById('message-modal-title').textContent = title;
-    document.getElementById('message-modal-text').textContent = text;
-    document.getElementById('message-modal').style.display = 'flex';
-}
-
-function closeMessageModal() {
-    document.getElementById('message-modal').style.display = 'none';
-}
-
-document.getElementById('message-modal')?.addEventListener('click', function(e) {
-    if (e.target === this) {
-        closeMessageModal();
-    }
-});
-
-// Did Not Finish: no rating, but how far did you get?
-function handleDnfChange(checkbox) {
-    document.getElementById('pages-completed-group').hidden = !checkbox.checked;
-    document.querySelector('.ratings').disabled = checkbox.checked;
-    
-    // Giving up happens on a day: today, unless one is already set
-    const finished = getPicker('date-finished-picker');
-    if (checkbox.checked && finished && !finished.getDate()) finished.setDate(new Date());
-}
-
-document.addEventListener('DOMContentLoaded', function() {
-    const dnf = document.getElementById('did_not_finish');
-    if (dnf && dnf.checked) handleDnfChange(dnf);
-});
-
-// Shelf / Reading now / Already read (adding only): show what applies
-document.addEventListener('DOMContentLoaded', function() {
-    const place = document.getElementById('place');
-    if (!place) return;
-    const show = function() {
-        const chosen = place.querySelector('input:checked').value;
-        document.querySelectorAll('[data-when]').forEach(function(part) {
-            part.hidden = !part.dataset.when.split(' ').includes(chosen);
-        });
-        document.getElementById('pages').required = chosen === 'finished';
-    };
-    place.addEventListener('change', show);
-    show();
-});
-
-// Pauses
-document.addEventListener('DOMContentLoaded', function() {
-    const pauses = document.getElementById('pauses');
-    if (!pauses) return;
-    document.getElementById('add-pause').addEventListener('click', function() {
-        pauses.appendChild(document.getElementById('pause-row').content.cloneNode(true));
-        pauses.lastElementChild.querySelector('input').focus();
-    });
-    pauses.addEventListener('click', function(e) {
-        const remove = e.target.closest('[data-remove-pause]');
-        if (remove) remove.closest('.pause').remove();
-    });
-});
-
-// Type dropdown functions
-function toggleTypeDropdown() {
-    document.getElementById('type-dropdown').classList.toggle('open');
-}
-
-function selectType(element) {
-    const value = element.dataset.value;
-    
-    // Update hidden input
-    document.getElementById('type_id').value = value;
-    
-    // Update displayed text
-    document.getElementById('type-selected-text').innerHTML = element.innerHTML;
-    
-    // Close dropdown
-    document.getElementById('type-dropdown').classList.remove('open');
-}
-
-// Close dropdown when clicking outside
-document.addEventListener('click', function(e) {
-    const typeDropdown = document.getElementById('type-dropdown');
-    if (typeDropdown && !typeDropdown.contains(e.target)) {
-        typeDropdown.classList.remove('open');
-    }
-});
-
-// Cover art functions
-function searchCover() {
-    const isbn = document.getElementById('isbn').value.trim();
-    if (!isbn) {
-        showMessage('ISBN Required', 'Please enter an ISBN first.');
-        return;
-    }
-    
-    // Look the button up by id: this also runs from Enter in the ISBN field,
-    // where the event target is the input, not the button.
-    const btn = document.getElementById('isbn-search-btn');
-    if (btn.disabled) return;  // a search is already running
-    const originalHtml = btn.innerHTML;
-    btn.innerHTML = '<i class="ph ph-circle-notch ph-spin"></i> Searching...';
-    btn.disabled = true;
-    
-    const formData = new FormData();
-    formData.append('isbn', isbn);
-    
-    fetch('/covers/search', {
-        method: 'POST',
-        body: formData
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.status === 'ok') {
-            // Set cover if found
-            if (data.filename) {
-                setCoverPreview(data.filename);
-            }
-            
-            // Auto-populate empty fields with metadata
-            if (data.metadata) {
-                const m = data.metadata;
-                const titleField = document.getElementById('title');
-                const subtitleField = document.getElementById('subtitle');
-                const authorField = document.getElementById('author');
-                const pagesField = document.getElementById('pages');
-                
-                if (m.title && !titleField.value.trim()) {
-                    titleField.value = m.title;
-                }
-                if (m.subtitle && !subtitleField.value.trim()) {
-                    subtitleField.value = m.subtitle;
-                }
-                if (m.authors && !authorField.value.trim()) {
-                    authorField.value = m.authors;
-                }
-                if (m.pages && !pagesField.value) {
-                    pagesField.value = m.pages;
-                }
-            }
-            
-            // Show message if no cover but we got metadata
-            if (!data.filename && data.metadata && data.metadata.title) {
-                showMessage('Partial Match', 'Book info found but no cover available. Try uploading one manually.');
-            }
-        } else if (data.status === 'not_found') {
-            showMessage('Not Found', 'ISBN not found in Open Library.');
-        } else {
-            showMessage('Error', data.message || 'Unknown error');
-        }
-    })
-    .catch(err => {
-        showMessage('Error', 'Failed to search for cover.');
-    })
-    .finally(() => {
-        btn.innerHTML = originalHtml;
-        btn.disabled = false;
-        // Async field/cover writes fire no events; re-check dirty state
-        document.dispatchEvent(new Event('form-guard:refresh'));
-    });
-}
-
-function uploadCover(input) {
-    if (!input.files || !input.files[0]) return;
-    
-    const file = input.files[0];
-    const formData = new FormData();
-    formData.append('cover', file);
-    
-    fetch('/covers/upload', {
-        method: 'POST',
-        body: formData
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.status === 'ok') {
-            setCoverPreview(data.filename);
-        } else {
-            showMessage('Error', data.message || 'Unknown error');
-        }
-    })
-    .catch(err => {
-        showMessage('Error', 'Failed to upload cover.');
-    });
-    
-    // Clear input so same file can be selected again
-    input.value = '';
-}
-
-function setCoverPreview(filename) {
-    const preview = document.getElementById('cover-preview');
-    const container = preview.parentElement;
-    
-    // Update hidden input
-    document.getElementById('cover_filename').value = filename;
-    
-    // Update preview
-    preview.innerHTML = `<img src="/covers/${filename}" alt="Cover">`;
-    
-    // Add remove button if not present
-    if (!container.querySelector('.remove-cover-btn')) {
-        const removeBtn = document.createElement('button');
-        removeBtn.type = 'button';
-        removeBtn.className = 'btn btn-sm btn-danger-light remove-cover-btn';
-        removeBtn.innerHTML = '<i class="ph ph-x"></i> Remove';
-        removeBtn.onclick = removeCover;
-        container.appendChild(removeBtn);
-    }
-
-    // Called after async upload/search; re-check dirty state
-    document.dispatchEvent(new Event('form-guard:refresh'));
-}
-
-function removeCover() {
-    // Clear hidden input (file deletion happens on save, server-side)
-    document.getElementById('cover_filename').value = '';
-    
-    // Reset preview
-    const preview = document.getElementById('cover-preview');
-    preview.innerHTML = `
-        <div class="cover-placeholder">
-            <i class="ph ph-book-open"></i>
-            <span>No cover</span>
-        </div>
-    `;
-    
-    // Remove the remove button
-    const container = preview.parentElement;
-    const removeBtn = container.querySelector('.remove-cover-btn');
-    if (removeBtn) removeBtn.remove();
-}
-</script>
-<!-- Must load after the inline init above (see form-guard.js header) -->
+<script src="{{ url_for('static', filename='js/book_form.js') }}"></script>
+<!-- Must load after book_form.js (see form-guard.js header) -->
 <script src="{{ url_for('static', filename='js/form-guard.js') }}"></script>
 {% endblock %}

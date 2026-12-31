@@ -206,6 +206,15 @@ def check_pages(folder):
           b'Pauses cannot overlap' in edit(pause_from=['2026-03-05', '2026-03-08'], pause_to=['2026-03-10', '2026-03-12']).data)
     check('a pause outside the reading is refused',
           b'cannot begin before the book did' in edit(pause_from=['2026-02-05'], pause_to=['2026-03-10']).data)
+    kind = db.get_book_types_for_dropdown()[0]['id']
+    edit(type_id=str(kind))
+    had = db.get_book(bid)['type_id']
+    edit(type_id='')
+    check('a type can be put on and taken off', (had, db.get_book(bid)['type_id']), (kind, None))
+    page = c.post(f'/book/{bid}/edit', data={'title': 'T', 'pages': '100', 'date_begun': '2026-03-09',
+                                             'date_finished': '2026-03-01', 'isbn': '9780000000002', 'type_id': kind}).data.decode()
+    check('a mistake keeps what was typed', all(x in page for x in (
+        'value="2026-03-09"', 'value="2026-03-01"', 'value="9780000000002"', f'value="{kind}" checked')))
     check('good pauses are saved',
           edit(pause_from=['2026-03-20', '2026-03-05', ''], pause_to=['2026-03-25', '2026-03-10', '']).status_code, 302)
     book = db.get_book(bid)
@@ -213,6 +222,7 @@ def check_pages(folder):
     check('and counted', (book['status'], book['active_days']), ('finished', 21))
 
     db.add_book('Waiting', 'Someone', cover_filename='gone.jpg')
+    check('the add form knows the next id', db.next_book_id(), db.get_shelf()[0]['id'] + 1)
     check('a cover file that is missing is not shown', b'gone.jpg' in c.get('/').data, False)
     for path in ('/', '/stats', f'/book/{bid}', f'/book/{bid}/edit', '/book/new', '/settings/', '/export/',
                  '/backups/', '/types', '/change-password', '/api/books-by-type', '/api/pages-per-month',

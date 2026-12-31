@@ -370,8 +370,10 @@ def _rating_names() -> dict:
 
 def _get_form_context() -> dict:
     """Get common context for book forms including book types and rating names."""
+    db = current_app.get_db()
     return {
-        'book_types': current_app.get_db().get_book_types_for_dropdown(),
+        'book_types': db.get_book_types_for_dropdown(),
+        'next_id': db.next_book_id(),
         'today': date.today(),
         **_rating_names()
     }

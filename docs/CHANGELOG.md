@@ -6,7 +6,11 @@ All notable changes to Libram, organized by date.
 
 ## December 31, 2026 — Version 2.0, "P.K. Dick"
 
-The refresh of December 30, with real data put out of harm's way.
+The refresh of December 30, with real data put out of harm's way and a new form for adding books.
+
+### Changed
+- **The add and edit form.** The creature holds the book you are describing: its title appears on the cloth cover as you type, and cover art takes its place when there is some. The ISBN comes first, since it fills in the rest, and what the lookup found is said beside it, not in a pop-up. Types are tags to tap, and one can be taken off again (None). Pauses and other days off are folded away until wanted. The button says what it will do: put it on the shelf, start reading, add to the timeline.
+- The creature also looks at the field you are typing in.
 
 ### Fixes
 - **Covers are shown whole, in their own proportions.** They were cropped to one shape, and on a book's page stretched to the height of the text beside them.

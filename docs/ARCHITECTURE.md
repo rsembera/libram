@@ -109,6 +109,8 @@ Format: `pbkdf2:600000:<salt_hex>:<hash_hex>`
 
 `themes.css` holds one set of colours for day and one for night, as CSS custom properties. `data-theme` on `<html>` is `auto` (follows the device), `day` or `night`. The night set is written twice, once inside the media query; keep the two the same. The block at the end of the file maps the names the older stylesheets use onto the current ones.
 
+The add/edit form is `book_form.html`, `book_form.css` and `book_form.js`. Its ISBN and cover controls sit in the band, outside the `<form>` element, tied to it with `form="book-form"`; code that changes them dispatches `form-guard:refresh`.
+
 `libram.css` is the band across the top, the home page, the book page, dialogs and stats. It is written for phones first, with breakpoints at 640px and 960px. `shared.css` has the fonts, buttons and forms; the remaining stylesheets belong to one page each.
 
 The creature is an SVG macro in `templates/_book.html`, drawn in two layers with the cover between them. `creature.js` moves its pupil and keeps still under `prefers-reduced-motion`.
