@@ -116,7 +116,7 @@
 .addbook {
     display: none;
     background: var(--band-ink);
-    color: #123F35;
+    color: var(--band);
 }
 
 /* Menu */
@@ -333,7 +333,7 @@
 .btn-amber { background: var(--amber); color: var(--amber-ink); font-weight: 600; }
 .btn-amber:hover { background: #FFB654; }
 .btn-band { background: var(--band-raised); color: var(--band-ink); }
-.btn-band:hover { background: #2F6B5B; }
+.btn-band:hover { background: var(--band-hover); }
 
 /* The creature, holding the book. Everything is a fraction of --size. */
 .creature {
@@ -354,6 +354,9 @@
     stroke-linecap: round;
     pointer-events: none;
 }
+
+.creature .violet { stroke: var(--violet); }
+.creature .blue { stroke: var(--blue); }
 
 .creature .cover {
     position: absolute;
@@ -509,8 +512,8 @@
     padding: 0 1.125rem;
     border: 0;
     border-radius: 0.5rem;
-    background: #17493D;
-    color: #EAF5EF;
+    background: var(--solid);
+    color: var(--band-ink);
     font-weight: 500;
     font-size: 0.9375rem;
     cursor: pointer;

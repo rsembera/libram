@@ -212,12 +212,12 @@ html.font-size-l { font-size: 20px; }
 }
 
 .btn-primary {
-    background: #17493D;
-    color: #EAF5EF;
+    background: var(--solid);
+    color: var(--band-ink);
 }
 
 .btn-primary:hover {
-    background: #12382F;
+    background: var(--solid-hover);
 }
 
 .btn:disabled {
@@ -235,12 +235,12 @@ html.font-size-l { font-size: 20px; }
 }
 
 .btn-danger {
-    background: #A33030;
+    background: var(--danger-solid);
     color: white;
 }
 
 .btn-danger:hover {
-    background: #802020;
+    filter: brightness(0.8);
 }
 
 .btn-danger-light {

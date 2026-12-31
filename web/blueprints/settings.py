@@ -12,6 +12,16 @@ settings_bp = Blueprint('settings', __name__)
 
 # Valid values for settings that accept a fixed set of options
 VALID_THEMES = {'auto', 'day', 'night'}  # auto follows the device
+# The colours to choose from: the name, and the band's colour (which phones
+# put round the page). The rest of each is in themes.css.
+COLOURS = {
+    'sage': ('Sage', '#123F35'),
+    'sky': ('Sky', '#173564'),
+    'lavender': ('Lavender', '#372C60'),
+    'rose': ('Rose', '#562334'),
+    'peach': ('Peach', '#522A14'),
+    'mist': ('Mist', '#303740'),
+}
 VALID_FONTS = {'lexend', 'libre-baskerville', 'lora', 'source-sans', 'literata'}
 VALID_FONT_SIZES = {'s', 'm', 'l'}
 VALID_TIMEOUTS = {'15', '30', '60', '120', '0'}
@@ -47,6 +57,20 @@ def save_theme():
     if theme not in VALID_THEMES:
         return jsonify({'status': 'error', 'message': 'Invalid theme'}), 400
     db.set_setting('theme', theme)
+    
+    return jsonify({'status': 'ok'})
+
+
+@settings_bp.route('/api/colour', methods=['POST'])
+def save_colour():
+    """Save the colour scheme."""
+    db = current_app.get_db()
+    data = request.get_json(silent=True) or {}
+    
+    colour = data.get('colour')
+    if colour not in COLOURS:
+        return jsonify({'status': 'error', 'message': 'Invalid colour'}), 400
+    db.set_setting('colour', colour)
     
     return jsonify({'status': 'ok'})
 

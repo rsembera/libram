@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="{{ theme or 'auto' }}">
+<html lang="en" data-theme="{{ theme or 'auto' }}" data-colour="{{ colour }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#123F35">
+    <meta name="theme-color" content="{{ colours[colour][1] }}">
     <title>Setup - Libram</title>
     
 {% include '_favicons.html' %}

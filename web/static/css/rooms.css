@@ -39,6 +39,7 @@
 :root[data-theme="night"] .held.card .sun { display: none; }
 :root[data-theme="night"] .held.card .moon { display: block; }
 @media (prefers-color-scheme: dark) {
+    :root[data-theme="auto"] .shades i { outline: 1px solid var(--band-hover); }
     :root[data-theme="auto"] .held.card { background: #1B0F33; color: #FFC36E; }
     :root[data-theme="auto"] .held.card .sun { display: none; }
     :root[data-theme="auto"] .held.card .moon { display: block; }
@@ -91,6 +92,24 @@ body:has([name="format"][value="markdown"]:checked) .held.sheet .table { display
 /* ============================================
    SETTINGS
    ============================================ */
+/* Colours: a shelf of books, each bound in its own (data-colour). The one
+   in use is pulled up. */
+.shades { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); border: 0; }
+.shades legend { margin-bottom: 0.875rem; font-size: 0.875rem; font-weight: 600; }
+.shades label { position: relative; display: flex; flex-direction: column; align-items: center; margin: 0; cursor: pointer; }
+.shades input { position: absolute; opacity: 0; }
+.shades i { width: 72%; max-width: 62px; aspect-ratio: 2 / 3; border-radius: 3px 5px 0 0; background: linear-gradient(var(--d-page), var(--d-page)) 60% 26% / 52% 22% no-repeat, var(--d-band); box-shadow: inset 5px 0 0 rgba(0, 0, 0, 0.22); transition: translate 0.15s; }
+/* Where the page is as dark as the binding, an edge shows it */
+:root[data-theme="night"] .shades i { outline: 1px solid var(--band-hover); }
+.shades span { width: 100%; padding-top: 0.5rem; border-top: 8px solid var(--plank); font-size: 0.8125rem; font-weight: 500; text-align: center; }
+@media (max-width: 639px) {
+    .shades span { font-size: 0.6875rem; }
+}
+.shades label:hover i { translate: 0 -4px; }
+.shades label:has(:checked) i { translate: 0 -10px; }
+.shades label:has(:checked) span { font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.shades label:has(:focus-visible) i { outline: 3px solid var(--amber); outline-offset: 2px; }
+
 /* Rating colours: a row of stars */
 .colours { display: flex; flex-wrap: wrap; border: 0; }
 .colours + .colours { margin-top: 1rem; }

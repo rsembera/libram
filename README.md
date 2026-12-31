@@ -16,7 +16,7 @@ A clean, self-hosted web app to track your reading history. Designed for persona
 - **Book types** — Categorize books (Fiction, Non-Fiction, or custom types)
 - **Cover art** — Fetch covers and book info via ISBN from Open Library, or upload your own
 - **Stats** — Totals and five charts on a page of their own
-- **Day and night** — Follows your device, or stays as you set it
+- **Six colours, day and night** — Follows your device, or stays as you set it
 - **A resident creature** — It holds what you're reading, and sleeps when you're not
 - **DNF tracking** — Mark books as "Did Not Finish" with pages completed
 - **Fortune bar** — Daily quotes with optional sun/moon astrology signs

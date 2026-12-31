@@ -107,7 +107,7 @@ Format: `pbkdf2:600000:<salt_hex>:<hash_hex>`
 
 ## Day and Night
 
-`themes.css` holds one set of colours for day and one for night, as CSS custom properties. `data-theme` on `<html>` is `auto` (follows the device), `day` or `night`. The night set is written twice, once inside the media query; keep the two the same. The block at the end of the file maps the names the older stylesheets use onto the current ones.
+`themes.css` holds six colours as CSS custom properties, each written once with its day (`--d-`) and night (`--n-`) values. `data-colour` on `<html>` picks the colour, and `data-theme` is `auto` (follows the device), `day` or `night`; one short list for each time says which values are in use. The night list is written twice, once inside the media query. To add a colour, add its block there and its name and band to `COLOURS` in `settings.py`: `test_colours.py` checks that the two agree, that nothing is missing, and the contrast of every pair that carries text. The block at the end of the file maps the names the older stylesheets use onto the current ones.
 
 The add/edit form is `book_form.html`, `book_form.css` and `book_form.js`. Its ISBN and cover controls sit in the band, outside the `<form>` element, tied to it with `form="book-form"`; code that changes them dispatches `form-guard:refresh`.
 

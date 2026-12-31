@@ -38,6 +38,14 @@
         <h2 class="grimoire">The look</h2>
         <div>
             <div class="form-group">
+                <fieldset class="shades" data-setting="colour">
+                    <legend>Colour</legend>
+                    {% for key, (name, band) in colours.items() %}
+                    <label data-colour="{{ key }}"><input type="radio" name="colour" value="{{ key }}" data-band="{{ band }}"{{ ' checked' if key == colour }}><i></i><span>{{ name }}</span></label>
+                    {% endfor %}
+                </fieldset>
+            </div>
+            <div class="form-group">
                 <p class="plainlabel">Light</p>
                 <fieldset class="choice" data-setting="theme">
                     <legend class="visually-hidden">Day or night</legend>

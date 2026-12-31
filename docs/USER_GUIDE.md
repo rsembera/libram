@@ -97,6 +97,7 @@ Settings is in the menu, at the top right. Changes are saved as you make them.
 
 ### The Look
 
+- **Colour** — Sage, Sky, Lavender, Rose, Peach, or Mist
 - **Light** — Day, night, or like the device
 - **Letters** — Choose from Lexend, Libre Baskerville, Lora, Source Sans 3, or Literata
 - **Size** — Small, Medium, or Large

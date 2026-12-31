@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="{{ theme or 'auto' }}" class="font-size-{{ font_size or 's' }}"{% if rating_5_color or rating_1_color %} style="{% if rating_5_color %}--rating-5-star: {{ rating_5_color }};{% endif %}{% if rating_1_color %}--rating-1-star: {{ rating_1_color }};{% endif %}"{% endif %}>
+<html lang="en" data-theme="{{ theme or 'auto' }}" data-colour="{{ colour }}" class="font-size-{{ font_size or 's' }}"{% if rating_5_color or rating_1_color %} style="{% if rating_5_color %}--rating-5-star: {{ rating_5_color }};{% endif %}{% if rating_1_color %}--rating-1-star: {{ rating_1_color }};{% endif %}"{% endif %}>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#123F35">
+    <meta name="theme-color" content="{{ colours[colour][1] }}">
     <title>{% block title %}Libram{% endblock %}</title>
     
 {% include '_favicons.html' %}
@@ -233,7 +233,7 @@
             container.innerHTML = `
                 <h2 style="color: var(--ink); margin: 0 0 0.75rem 0; font-size: 1.375rem; font-weight: 600;">Session Expired</h2>
                 <p style="color: var(--muted); margin: 0 0 1.5rem 0; font-size: 0.9375rem;">Your session has expired due to inactivity.</p>
-                <button onclick="window.location.href='/login'" style="padding: 0.75rem 1.5rem; background: #17493D; color: #EAF5EF; border: none; border-radius: 0.5rem; font-size: 0.9375rem; font-weight: 600; cursor: pointer; width: 100%;">
+                <button onclick="window.location.href='/login'" style="padding: 0.75rem 1.5rem; background: var(--solid); color: var(--band-ink); border: none; border-radius: 0.5rem; font-size: 0.9375rem; font-weight: 600; cursor: pointer; width: 100%;">
                     Log In
                 </button>
             `;

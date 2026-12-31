@@ -153,9 +153,12 @@ def create_app() -> Flask:
         if heartbeat_func:
             heartbeat_func()
     
+    from web.blueprints.settings import COLOURS, settings_bp
+    
     # Context processor to inject theme settings into all templates
     theme_defaults = {
         'theme': 'auto',
+        'colour': 'sage',
         'font_style': 'lexend',
         'font_size': 's',
         'rating_5_color': '',
@@ -170,16 +173,17 @@ def create_app() -> Flask:
         try:
             settings = get_db().get_settings(theme_defaults)
         except Exception:
-            return dict(theme_defaults)
+            return dict(theme_defaults, colours=COLOURS)
         # A theme from before there were only day and night follows the device
         if settings['theme'] not in ('day', 'night'):
             settings['theme'] = 'auto'
-        return settings
+        if settings['colour'] not in COLOURS:
+            settings['colour'] = 'sage'
+        return dict(settings, colours=COLOURS)
     
     # Register blueprints
     from web.blueprints.auth import auth_bp
     from web.blueprints.books import books_bp
-    from web.blueprints.settings import settings_bp
     from web.blueprints.backups import backups_bp
     from web.blueprints.types import types_bp
     from web.blueprints.exports import exports_bp

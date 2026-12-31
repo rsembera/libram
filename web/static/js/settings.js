@@ -29,6 +29,12 @@ choice('theme', function(theme) {
     save('theme', { theme: theme });
 });
 
+choice('colour', function(colour) {
+    page.dataset.colour = colour;
+    document.querySelector('meta[name="theme-color"]').content = document.querySelector(`[name="colour"][value="${colour}"]`).dataset.band;
+    save('colour', { colour: colour });
+});
+
 choice('font', function(style) {
     document.body.className = `font-${style}`;
     save('font', { style: style });

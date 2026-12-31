@@ -70,7 +70,7 @@
 <div class="creature">
     <svg viewBox="0 0 300 300" aria-hidden="true">
         {% for flip in ('', 'matrix(-1 0 0 1 300 0)') %}
-        <g transform="{{ flip }}"><path stroke="#7B45CF" d="M150 130C70 150 74 96 38 104C12 110 18 142 38 134"></path><path stroke="#2A9FD6" d="M150 190C70 214 72 160 32 172C4 182 14 214 34 204"></path><path stroke="#7B45CF" d="M150 240C76 268 74 226 36 240C10 252 20 282 42 272"></path></g>
+        <g transform="{{ flip }}"><path class="violet" d="M150 130C70 150 74 96 38 104C12 110 18 142 38 134"></path><path class="blue" d="M150 190C70 214 72 160 32 172C4 182 14 214 34 204"></path><path class="violet" d="M150 240C76 268 74 226 36 240C10 252 20 282 42 272"></path></g>
         {% endfor %}
         {{ eye(asleep) }}
     </svg>
@@ -78,7 +78,7 @@
 
     <svg viewBox="0 0 300 300" aria-hidden="true">
         {% for flip in ('', 'matrix(-1 0 0 1 300 0)') %}
-        <g transform="{{ flip }}"><path stroke="#2A9FD6" d="M56 214C74 196 96 204 108 218"></path><path stroke="#7B45CF" d="M58 268C76 254 92 258 102 272"></path></g>
+        <g transform="{{ flip }}"><path class="blue" d="M56 214C74 196 96 204 108 218"></path><path class="violet" d="M58 268C76 254 92 258 102 272"></path></g>
         {% endfor %}
     </svg>
 </div>

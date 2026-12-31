@@ -1,95 +1,184 @@
 /* ============================================
-   LIBRAM: DAY AND NIGHT
-   One look with two lights. data-theme on <html> is 'day', 'night', or
-   'auto', which follows the device. The night palette is written twice (for
-   'auto' after dark, and for 'night'); keep the two the same.
+   LIBRAM: SIX COLOURS, DAY AND NIGHT
+   data-colour on <html> picks the colour (the names, and mostly the hues,
+   are Daybook's); data-theme is 'day', 'night', or 'auto', which follows the
+   device. Each colour is written once, with its day (--d-) and night (--n-)
+   values side by side. DAY AND NIGHT, below, says which are in use. The band
+   and the solid buttons stay dark in both, with one ink.
+
+   The colours are attribute selectors, not tied to :root, so that a swatch
+   in Settings can wear one. test_colours.py checks the contrast of every
+   pair that carries text.
    ============================================ */
 
+/* Sage: the green Libram began with, and the default */
+:root,
+[data-colour="sage"] {
+    --violet: #7B45CF; --d-danger: #A33030; --danger-solid: #A33030;
+    --d-chart-alt: #7B45CF; --n-chart-alt: #A980F0; --d-page: #EAF2ED;
+    --d-surface: #FBFDFC; --d-raised: #D6E4DD; --d-chosen: #FBFDFC;
+    --d-ink: #16211D; --d-muted: #4A5E57; --d-rule: #D3E0D9;
+    --d-link: #17493D; --d-field: #A9BDB4; --d-band: #123F35;
+    --d-chart: #1F6B58; --n-page: #0B1614; --n-surface: #12211D;
+    --n-raised: #1E322C; --n-chosen: #35574C; --n-ink: #E6EFEA;
+    --n-muted: #9DB3AA; --n-rule: #22362F; --n-link: #8FD6BF;
+    --n-field: #48645A; --n-band: #0F342C; --n-chart: #4FB596;
+    --band-raised: #24594B; --band-hover: #2F6B5B; --band-line: #1F5546;
+    --band-ink: #EAF5EF; --band-muted: #B9D3C9; --solid: #17493D;
+    --solid-hover: #12382F;
+}
+
+/* Sky: the tentacles are lighter here too */
+[data-colour="sky"] {
+    --violet: #9163EA;
+    --d-page: #EAF0F9; --d-surface: #FBFDFF; --d-raised: #D7E1EF;
+    --d-chosen: #FBFDFF; --d-ink: #181F29; --d-muted: #4E5A6C;
+    --d-rule: #D4DDEB; --d-link: #1F4B8F; --d-field: #ACB8CC;
+    --d-band: #173564; --d-chart: #3562A8; --n-page: #0E141D;
+    --n-surface: #161E2B; --n-raised: #232E3F; --n-chosen: #354F79;
+    --n-ink: #E7EDF7; --n-muted: #A0AEC3; --n-rule: #263243;
+    --n-link: #A3C7FE; --n-field: #475E81; --n-band: #132C53;
+    --n-chart: #75A5F1; --band-raised: #274D88; --band-hover: #325DA1;
+    --band-line: #224884; --band-ink: #EBF2FE; --band-muted: #BDCDE6;
+    --solid: #1F4B8F; --solid-hover: #0D3A7C;
+}
+
+/* Lavender: the tentacles are lighter, to stand out against their own colour */
+[data-colour="lavender"] {
+    --violet: #A87CF0; --d-chart-alt: #2A86A8; --n-chart-alt: #5BB8D8;
+    --d-page: #EFEEF8; --d-surface: #FCFCFE; --d-raised: #E0DEEE;
+    --d-chosen: #FCFCFE; --d-ink: #1E1D28; --d-muted: #59566B;
+    --d-rule: #DCDAEA; --d-link: #57419A; --d-field: #B7B4CB;
+    --d-band: #372C60; --d-chart: #6551AB; --n-page: #13121C;
+    --n-surface: #1D1B2A; --n-raised: #2D2A3E; --n-chosen: #4F4775;
+    --n-ink: #ECEBF6; --n-muted: #ADAAC2; --n-rule: #312E42;
+    --n-link: #C5BAFF; --n-field: #5D577E; --n-band: #2E244F;
+    --n-chart: #A693F5; --band-raised: #4F4282; --band-hover: #60509A;
+    --band-line: #4B3D7F; --band-ink: #F1F0FD; --band-muted: #CCC8E4;
+    --solid: #57419A; --solid-hover: #472F87;
+}
+
+/* Rose: like Peach, a darker danger, to tell Save from Delete by more than hue */
+[data-colour="rose"] {
+    --d-danger: #6B1212; --danger-solid: #430D0D; --d-page: #F8ECEF;
+    --d-surface: #FEFCFC; --d-raised: #EDDBDF; --d-chosen: #FEFCFC;
+    --d-ink: #271A1E; --d-muted: #695258; --d-rule: #E9D7DB;
+    --d-link: #96385A; --d-field: #C9B0B6; --d-band: #562334;
+    --d-chart: #9C3D5F; --n-page: #1B1013; --n-surface: #28181D;
+    --n-raised: #3C262C; --n-chosen: #6D3F4D; --n-ink: #F5E9EC;
+    --n-muted: #C0A5AC; --n-rule: #402A30; --n-link: #F9ABC1;
+    --n-field: #77505B; --n-band: #471D2B; --n-chart: #E680A0;
+    --band-raised: #76364B; --band-hover: #8C435B; --band-line: #723147;
+    --band-ink: #FCEDF1; --band-muted: #E2C2CB; --solid: #96385A;
+    --solid-hover: #82264A;
+}
+
+/* Peach */
+[data-colour="peach"] {
+    --d-danger: #6B1212; --danger-solid: #4A1010; --d-page: #F9EDE7;
+    --d-surface: #FFFCFA; --d-raised: #EFDCD2; --d-chosen: #FFFCFA;
+    --d-ink: #281B14; --d-muted: #6B5346; --d-rule: #EBD8CF;
+    --d-link: #944A1C; --d-field: #CCB1A3; --d-band: #522A14;
+    --d-chart: #964C1E; --n-page: #1C100A; --n-surface: #2A1910;
+    --n-raised: #3E271B; --n-chosen: #694533; --n-ink: #F7E9E3;
+    --n-muted: #C3A697; --n-rule: #432B1E; --n-link: #FEB086;
+    --n-field: #745545; --n-band: #442310; --n-chart: #DF8E62;
+    --band-raised: #714024; --band-hover: #864E2E; --band-line: #6D3B1F;
+    --band-ink: #FEEEE6; --band-muted: #E6C4B3; --solid: #944A1C;
+    --solid-hover: #813903;
+}
+
+/* Mist */
+[data-colour="mist"] {
+    --d-page: #EDF0F3; --d-surface: #FCFCFD; --d-raised: #DCE0E5;
+    --d-chosen: #FCFCFD; --d-ink: #1C1F22; --d-muted: #545960;
+    --d-rule: #D9DDE1; --d-link: #3E4854; --d-field: #B3B8BF;
+    --d-band: #303740; --d-chart: #5A6471; --n-page: #111417;
+    --n-surface: #1A1E22; --n-raised: #292E34; --n-chosen: #495057;
+    --n-ink: #EAEDF0; --n-muted: #A8AEB5; --n-rule: #2D3238;
+    --n-link: #B5C7DC; --n-field: #585E64; --n-band: #272D35;
+    --n-chart: #9CA6B1; --band-raised: #464F5A; --band-hover: #55606C;
+    --band-line: #424B56; --band-ink: #EFF2F6; --band-muted: #C6CDD5;
+    --solid: #3E4854; --solid-hover: #2F3844;
+}
+
+/* ============================================
+   DAY AND NIGHT
+   The night list is written twice; keep the two the same.
+   ============================================ */
 :root {
     color-scheme: light;
-
-    /* The page */
-    --page: #EAF2ED;
-    --surface: #FBFDFC;
-    --raised: #D6E4DD;
-    --chosen: #FBFDFC;
-    --ink: #16211D;
-    --muted: #4A5E57;
-    --rule: #D3E0D9;
-    --link: #17493D;
-    --field: #A9BDB4;
+    --page: var(--d-page);
+    --surface: var(--d-surface);
+    --raised: var(--d-raised);
+    --chosen: var(--d-chosen);
+    --ink: var(--d-ink);
+    --muted: var(--d-muted);
+    --rule: var(--d-rule);
+    --link: var(--d-link);
+    --field: var(--d-field);
+    --band: var(--d-band);
+    --chart: var(--d-chart);
+    --chart-alt: var(--d-chart-alt);
+    --danger: var(--d-danger);
+    --danger-wash: #FBE4E1;
+    --ok-wash: #D9F0E3;
     --plank: #8A5A34;
-    --shadow: rgba(18, 63, 53, 0.14);
+    --shadow: rgba(18, 40, 38, 0.14);
     --star-edge: transparent;
-
-    /* The band across the top: dark green, day and night */
-    --band: #123F35;
-    --band-raised: #24594B;
-    --band-line: #1F5546;
-    --band-ink: #EAF5EF;
-    --band-muted: #B9D3C9;
 
     /* The creature's colours, from the logo */
     --amber: #F2A33A;
     --amber-ink: #1E1204;
     --amber-text: #FFC36E;
-    --violet: #7B45CF;
     --blue: #2A9FD6;
     --pink: #E8499F;
-
-    /* Danger is for destructive things only */
-    --danger: #A33030;
-    --danger-wash: #FBE4E1;
-    --ok-wash: #D9F0E3;
-
-    --chart: #1F6B58;
-    --chart-alt: #7B45CF;
 }
 
 @media (prefers-color-scheme: dark) {
     :root[data-theme="auto"] {
         color-scheme: dark;
-        --page: #0B1614;
-        --surface: #12211D;
-        --raised: #1E322C;
-        --chosen: #35574C;
-        --ink: #E6EFEA;
-        --muted: #9DB3AA;
-        --rule: #22362F;
-        --link: #8FD6BF;
-        --field: #48645A;
-        --plank: #6B4527;
-        --shadow: rgba(0, 0, 0, 0.4);
-        --star-edge: rgba(230, 239, 234, 0.55);
-        --band: #0F342C;
+        --page: var(--n-page);
+        --surface: var(--n-surface);
+        --raised: var(--n-raised);
+        --chosen: var(--n-chosen);
+        --ink: var(--n-ink);
+        --muted: var(--n-muted);
+        --rule: var(--n-rule);
+        --link: var(--n-link);
+        --field: var(--n-field);
+        --band: var(--n-band);
+        --chart: var(--n-chart);
+        --chart-alt: var(--n-chart-alt);
         --danger: #F09A8E;
         --danger-wash: #3A1A18;
         --ok-wash: #16382B;
-        --chart: #4FB596;
-        --chart-alt: #A980F0;
+        --plank: #6B4527;
+        --shadow: rgba(0, 0, 0, 0.4);
+        --star-edge: rgba(230, 239, 234, 0.55);
     }
 }
 
 :root[data-theme="night"] {
     color-scheme: dark;
-    --page: #0B1614;
-    --surface: #12211D;
-    --raised: #1E322C;
-    --chosen: #35574C;
-    --ink: #E6EFEA;
-    --muted: #9DB3AA;
-    --rule: #22362F;
-    --link: #8FD6BF;
-    --field: #48645A;
-    --plank: #6B4527;
-    --shadow: rgba(0, 0, 0, 0.4);
-    --star-edge: rgba(230, 239, 234, 0.55);
-    --band: #0F342C;
+    --page: var(--n-page);
+    --surface: var(--n-surface);
+    --raised: var(--n-raised);
+    --chosen: var(--n-chosen);
+    --ink: var(--n-ink);
+    --muted: var(--n-muted);
+    --rule: var(--n-rule);
+    --link: var(--n-link);
+    --field: var(--n-field);
+    --band: var(--n-band);
+    --chart: var(--n-chart);
+    --chart-alt: var(--n-chart-alt);
     --danger: #F09A8E;
     --danger-wash: #3A1A18;
     --ok-wash: #16382B;
-    --chart: #4FB596;
-    --chart-alt: #A980F0;
+    --plank: #6B4527;
+    --shadow: rgba(0, 0, 0, 0.4);
+    --star-edge: rgba(230, 239, 234, 0.55);
 }
 
 /* The names the older pages (the date picker, the overlays) use */
