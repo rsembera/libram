@@ -28,7 +28,7 @@ def create_mock_backup(backup_dir: Path, filename: str) -> Path:
     import zipfile
     backup_path = backup_dir / filename
     with zipfile.ZipFile(backup_path, 'w') as zf:
-        zf.writestr('test.txt', 'mock backup content')
+        zf.writestr('data/libram.db', b'')  # an empty file is an empty database
     return backup_path
 
 

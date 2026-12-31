@@ -50,13 +50,22 @@ def sandbox():
                 os.environ['LIBRAM_DB_PATH'] = saved_env
 
 
-def write_db(text):
-    """Stand-in database: any bytes will do for chain tests."""
-    (backup.DATA_DIR / 'libram.db').write_text(text)
+def write_db(text, path=None):
+    """A small real database that says `text`: a backup checks what it holds."""
+    path = path or backup.DATA_DIR / 'libram.db'
+    path.unlink(missing_ok=True)
+    conn = sqlite3.connect(str(path))
+    conn.execute('CREATE TABLE said (what TEXT)')
+    conn.execute('INSERT INTO said VALUES (?)', (text,))
+    conn.commit()
+    conn.close()
 
 
-def read_db():
-    return (backup.DATA_DIR / 'libram.db').read_text()
+def read_db(path=None):
+    conn = sqlite3.connect(str(path or backup.DATA_DIR / 'libram.db'))
+    text = conn.execute('SELECT what FROM said').fetchone()[0]
+    conn.close()
+    return text
 
 
 def newest_point():
@@ -231,16 +240,16 @@ def test_custom_db_path_and_backgrounds():
         custom = root / 'elsewhere' / 'books.db'
         custom.parent.mkdir()
         os.environ['LIBRAM_DB_PATH'] = str(custom)
-        custom.write_text('v1')
+        write_db('v1', custom)
         backup.USER_BG_DIR.mkdir(parents=True)
         bg = backup.USER_BG_DIR / 'paper.png'
         bg.write_text('bg')
 
         full = backup.create_backup()
-        custom.write_text('scribble'); bg.unlink()
+        write_db('scribble', custom); bg.unlink()
         (backup.USER_BG_DIR / 'newer.png').write_text('n')
         backup.restore_immediate(point_for(full)['id'])
-        return (custom.read_text() == 'v1' and bg.exists()
+        return (read_db(custom) == 'v1' and bg.exists()
                 and not (backup.USER_BG_DIR / 'newer.png').exists()
                 and not (backup.DATA_DIR / 'libram.db').exists())
 

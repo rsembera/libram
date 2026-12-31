@@ -84,6 +84,9 @@
 {% endblock %}
 
 {% block before_page %}
+{% if backup_error %}
+<p class="trouble" role="alert"><b>About your backups:</b> {{ backup_error.message }}{% if backup_error.when %} ({{ backup_error.when }}){% endif %} <a href="{{ url_for('backups.backups_page') }}">Go to Backup</a></p>
+{% endif %}
 <p class="fortune">{{ today.strftime('%A, %B') }} {{ today.day }}
     {%- if show_astrology %}<span class="signs">☉&#xFE0E; in {{ astrology.sun }}&#xFE0E;, ☽&#xFE0E; in {{ astrology.moon }}&#xFE0E;</span>{% else %} &nbsp; {% endif %}
     <q>{{ fortune }}</q></p>

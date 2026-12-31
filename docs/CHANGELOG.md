@@ -20,6 +20,13 @@ The refresh of December 30, with real data put out of harm's way and a new form 
 
 ### Fixes
 - **A backup is made only when something has changed.** The check was of the database file's bytes, so trying a colour and going back to the old one, or choosing the one already in use, moved a timestamp and made a backup. It now compares what the database says, without the timestamps, and something saved while a backup is being made still counts as a change next time.
+- **Backups meet all the shared rules** (`../edgecase/docs/Backup_Rules.md`; the numbers are the rules'). Checked on December 31, and these were not met:
+  - An automatic backup that fails is shown on the home page at the next login, until one succeeds (12). It used to fail in silence.
+  - A set of backups with a file missing or unreadable is not added to: the next backup starts a new set, even if nothing has changed (13). So does a new backup folder.
+  - Old backups are removed only when a newer set has just been read through and works (8).
+  - A restore is all or nothing. An error is undone on the spot, and a crash at the next start (15). Nothing can be saved while it runs (14), and the backup is opened and checked before anything is touched.
+  - A backup's database is opened and checked after it is written (11). A damaged one can still be the reason to restore.
+  - A folder that cannot be read stops the backup, instead of its files being taken for deleted (16); the recorded hash is of the bytes in the zip (17); a backup whose list of deletions reaches outside is refused whole (1); a clean-up that fails does not fail the backup (7).
 - In Safari, a cover seen large was at the left, in a ring round the whole window.
 - Settings did not show which of day, night or match device was chosen.
 - A second book type with the same name is refused without losing what was typed.

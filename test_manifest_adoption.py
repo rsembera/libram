@@ -83,7 +83,7 @@ def _zip_in(folder, kind, days_ago):
     when = _stamp(days_ago)
     name = f"libram_{kind}_{when:%Y-%m-%d_%H%M%S}.zip"
     with zipfile.ZipFile(folder / name, 'w') as zf:
-        zf.writestr('data/libram.db', 'db')
+        zf.writestr('data/libram.db', b'')  # an empty file is an empty database
     return {'filename': name,
             'type': {'full': 'full', 'incr': 'incremental', 'pre_restore': 'pre_restore'}[kind],
             'chain_id': 'pre_restore' if kind == 'pre_restore' else f"{when:%Y%m%d_%H%M%S}",

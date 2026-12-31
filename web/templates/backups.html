@@ -30,6 +30,9 @@
 
 {% block content %}
 <div class="parts">
+    {% if backup_error %}
+    <p class="error-box" role="alert">{{ backup_error.message }}{% if backup_error.when %} ({{ backup_error.when }}){% endif %}<br>This stays until a backup succeeds. <b>Back up now</b> will tell you if it still can't.</p>
+    {% endif %}
     <form class="part" id="habits">
         <h2 class="grimoire">Habits</h2>
         <div>

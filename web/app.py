@@ -12,7 +12,7 @@ from pathlib import Path
 from flask import Flask, g, request, session, jsonify, send_from_directory
 from flask.sessions import SecureCookieSessionInterface
 
-from core import paths
+from core import backup, paths
 from core.database import Database
 
 
@@ -82,6 +82,9 @@ def create_app() -> Flask:
                 static_folder='static',
                 template_folder='templates')
     
+    # A restore cut off by a crash is undone first, before anything is opened
+    backup.recover_interrupted_restore()
+    
     # Configuration
     app.secret_key = os.environ.get('LIBRAM_SECRET_KEY') or _get_or_create_secret_key()
     app.session_interface = LibramSessionInterface()
@@ -144,6 +147,12 @@ def create_app() -> Flask:
     
     # Make get_db available to blueprints
     app.get_db = get_db
+    
+    # Nothing is saved while a restore is replacing things
+    @app.before_request
+    def let_a_restore_finish():
+        if request.method == 'POST' and request.endpoint != 'backups.restore_backup':
+            backup.wait_for_restore()
     
     # Heartbeat update for desktop mode (on any request)
     @app.before_request

@@ -157,9 +157,9 @@ Triggered on logout and app shutdown (not login):
 4. Checkpoint WAL, then zip a consistent snapshot of the database (SQLite backup API) plus covers and uploaded backgrounds
 5. If a backup was made, run retention cleanup (1 month / 6 months / 1 year / forever)
 
-Retention cleanup runs only straight after a new backup: here, and after Backup Now. It does not run at a logout that made no backup, and it does not run when the backup settings are saved, so changing the retention setting deletes nothing until the next backup. The newest chain is always kept, whatever its age.
+Retention cleanup runs only straight after a new backup: here, and after Backup Now. It does not run at a logout that made no backup, and it does not run when the backup settings are saved, so changing the retention setting deletes nothing until the next backup. The newest chain is always kept, whatever its age, and nothing goes unless a newer chain has just been read through and works. A chain with a file missing is not added to; the next backup starts a new one. An automatic backup that fails is kept in `data/.backup_state.json` and shown at the next login.
 
-Restore rebuilds the chosen point in a staging folder (full backup, then each incremental in order, applying an incremental's deletions before extracting its files), then swaps the database, covers, and backgrounds into place. `backups/manifest.json` records the chains; a copy is kept beside backups stored in a custom location, and the manifest is rebuilt from the zip files if it is ever missing.
+Restore rebuilds the chosen point in a staging folder (full backup, then each incremental in order, applying an incremental's deletions before extracting its files), checks it, and then puts the database, covers, and backgrounds in place, all or nothing (see DEV_NOTES.md). `backups/manifest.json` records the chains; a copy is kept beside backups stored in a custom location, and the manifest is rebuilt from the zip files if it is ever missing.
 
 Cloud detection scans for iCloud, Dropbox, Google Drive, and OneDrive folders.
 

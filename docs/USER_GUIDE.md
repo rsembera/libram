@@ -148,13 +148,15 @@ Enable automatic backups with your preferred frequency and retention period:
 - **Keep each one for:** 1 month, 6 months, 1 year, or Forever
 - **Where:** Libram's own folder (default) or a detected cloud folder (iCloud, Dropbox, Google Drive, OneDrive)
 
+If an automatic backup fails, the home page says so the next time you log in, until one succeeds.
+
 Backups are created on logout and app shutdown. If the database hasn't changed since the last backup, it's skipped.
 
 Backups older than the retention period are removed when a new backup is made, automatic or manual. Changing the retention setting deletes nothing by itself. The most recent set of backups is always kept, whatever its age.
 
 ### Restore
 
-To restore from a backup, click **Restore** beside any backup. This replaces your current data with the backup — use with caution. Libram saves a safety backup of the current state first, and that safety backup appears in the list too.
+To restore from a backup, click **Restore** beside any backup. This replaces your current data with the backup — use with caution. Libram saves a safety backup of the current state first, and that safety backup appears in the list too. If anything goes wrong on the way, everything is put back as it was.
 
 Backups include the database, cover images, and any background images you uploaded.
 

@@ -24,6 +24,8 @@ Backup contents:
 from __future__ import annotations
 
 import contextlib
+import errno
+import functools
 import os
 import re
 import json
@@ -32,6 +34,8 @@ import sqlite3
 import tempfile
 import zipfile
 import shutil
+import stat
+import threading
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -52,6 +56,24 @@ METADATA_NAME = '_backup_metadata.json'
 _BACKUP_NAME_RE = re.compile(
     r'^libram_(full|incr|pre_restore)_(\d{4}-\d{2}-\d{2}_\d{6})(?:_\d+)?\.zip$'
 )
+
+
+# One backup, restore or clean-up at a time: two requests can ask at once, and
+# each reads the manifest, works, and writes it back. Reentrant, because they
+# call one another.
+_backup_lock = threading.RLock()
+
+# Set, except while a restore is replacing things (see wait_for_restore)
+_no_restore = threading.Event()
+_no_restore.set()
+
+
+def _serialized(fn):
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        with _backup_lock:
+            return fn(*args, **kwargs)
+    return wrapper
 
 
 def _db_path() -> Path:
@@ -75,6 +97,31 @@ def get_file_hash(filepath):
     return sha256.hexdigest()
 
 
+def _walk_files(folder):
+    """
+    Every file under a folder. One that is not there is simply empty; one that
+    cannot be read raises OSError, so that there is no backup at all rather
+    than one that takes the files for deleted. (Path.rglob skips it silently.)
+    """
+    folder = Path(folder)
+
+    def refuse(error):
+        if not (isinstance(error, FileNotFoundError) and Path(error.filename or '') == folder):
+            raise error
+
+    found = []
+    for directory, _, names in os.walk(folder, onerror=refuse):
+        for name in names:
+            path = Path(directory) / name
+            try:
+                mode = path.stat().st_mode
+            except FileNotFoundError:
+                continue  # removed as we looked
+            if stat.S_ISREG(mode) and not name.startswith('.'):
+                found.append(path)
+    return sorted(found)
+
+
 def get_all_backup_files():
     """
     Get list of all files that should be backed up.
@@ -92,24 +139,35 @@ def get_all_backup_files():
     if secret_key_path.exists():
         files['data/.secret_key'] = secret_key_path
     
-    # Cover images
-    if COVERS_DIR.exists():
-        for filepath in COVERS_DIR.rglob('*'):
-            if filepath.is_file() and not filepath.name.startswith('.'):
-                rel_path = filepath.relative_to(COVERS_DIR)
-                files[f'covers/{rel_path.as_posix()}'] = filepath
-    
-    # Uploaded background images (referenced by the background_style setting)
-    if USER_BG_DIR.exists():
-        for filepath in USER_BG_DIR.iterdir():
-            if filepath.is_file() and not filepath.name.startswith('.'):
-                files[f'user_backgrounds/{filepath.name}'] = filepath
+    # Cover images, and uploaded backgrounds (of old versions)
+    for folder, name in ((COVERS_DIR, 'covers'), (USER_BG_DIR, 'user_backgrounds')):
+        for filepath in _walk_files(folder):
+            files[f'{name}/{filepath.relative_to(folder).as_posix()}'] = filepath
     
     return files
 
 
+def _copy_database(source, target):
+    """Put one database's contents in another, through SQLite: all or nothing,
+    taking its turn with whoever else has either of them open."""
+    with contextlib.closing(sqlite3.connect(str(source))) as src, \
+            contextlib.closing(sqlite3.connect(str(target), timeout=30)) as dst:
+        src.backup(dst)
+
+
+def _check_database(path):
+    """Raise ValueError if a database is damaged."""
+    try:
+        with contextlib.closing(sqlite3.connect(str(path))) as conn:
+            result = conn.execute('PRAGMA integrity_check').fetchone()[0]
+    except sqlite3.Error as e:
+        result = str(e)
+    if result != 'ok':
+        raise ValueError(f'the database in it is damaged ({result})')
+
+
 @contextlib.contextmanager
-def _consistent_sources(files):
+def _consistent_sources(files, damaged_ok=False):
     """
     Yield {relative_path: path_to_read} for a backup, with the live database
     swapped for a consistent snapshot taken through SQLite's backup API.
@@ -117,6 +175,10 @@ def _consistent_sources(files):
     Zipping the live .db file directly can miss commits still sitting in the
     WAL (a checkpoint is skipped, without error, while another connection is
     reading) or catch the file mid-write. The snapshot has neither problem.
+    
+    A database that cannot be read stops the backup, unless `damaged_ok`: the
+    copy taken before a restore has to be possible when a damaged database is
+    the reason for restoring.
     """
     live_db = files.get(DB_ARCNAME)
     if live_db is None:
@@ -126,22 +188,27 @@ def _consistent_sources(files):
     with tempfile.TemporaryDirectory() as tmp:
         snapshot = Path(tmp) / 'libram.db'
         try:
-            src = sqlite3.connect(str(live_db))
-            try:
-                dst = sqlite3.connect(str(snapshot))
-                try:
-                    src.backup(dst)
-                finally:
-                    dst.close()
-            finally:
-                src.close()
-        except sqlite3.Error:
-            # Not readable as SQLite: fall back to copying the file as-is
+            _copy_database(live_db, snapshot)
+        except sqlite3.Error as e:
+            if not damaged_ok:
+                raise ValueError(f'The database cannot be read: {e}') from e
             snapshot = live_db
         
         sources = dict(files)
         sources[DB_ARCNAME] = snapshot
         yield sources
+
+
+def _zip_and_hash(zf, path, arcname):
+    """Add a file to a zip, and return the hash of the very bytes that went in."""
+    sha256 = hashlib.sha256()
+    info = zipfile.ZipInfo.from_file(path, arcname, strict_timestamps=False)
+    info.compress_type = zipfile.ZIP_DEFLATED
+    with open(path, 'rb') as src, zf.open(info, 'w') as dst:
+        for chunk in iter(lambda: src.read(65536), b''):
+            sha256.update(chunk)
+            dst.write(chunk)
+    return sha256.hexdigest()
 
 
 def get_file_hashes():
@@ -422,14 +489,67 @@ def validate_backup_location(backup_dir):
 
 
 
+def _same_folder(a, b):
+    return os.path.realpath(a) == os.path.realpath(b)
+
+
+def _path_of(entry):
+    return Path(entry.get('backup_dir') or BACKUPS_DIR) / entry['filename']
+
+
+def _chain_entries(manifest, chain_id):
+    """A chain's entries in order, or [] if it has no full backup."""
+    entries = [b for b in manifest['backups'] if chain_id and b.get('chain_id') == chain_id]
+    fulls = [b for b in entries if b['type'] == 'full']
+    return fulls[-1:] and fulls[-1:] + sorted((b for b in entries if b['type'] == 'incremental'),
+                                              key=lambda b: b['created_at'])
+
+
+def _chain_problems(entries, thorough=False):
+    """
+    What keeps a chain from being restored to its end; [] if nothing.
+    
+    Normally each zip's index is read, which will do before adding to a chain.
+    `thorough` reads every byte, before deleting what this chain replaces.
+    """
+    if not entries:
+        return ['no full backup']
+    problems = []
+    for entry in entries:
+        path = _path_of(entry)
+        try:
+            if thorough:
+                check_backup_file(path)
+            with zipfile.ZipFile(path) as zf:
+                if entry['type'] == 'full' and DB_ARCNAME not in zf.namelist():
+                    problems.append(f'{path.name}: no database in it')
+        except (OSError, ValueError, zipfile.BadZipFile) as e:
+            problems.append(f'{path.name}: {type(e).__name__}')
+    return problems
+
+
+def _chain_is_broken(manifest, backup_dir):
+    """
+    Can nothing more be added to the current chain? So when a file of it is
+    missing or unreadable, or it is in another folder than the one now used.
+    """
+    chain = _chain_entries(manifest, manifest['current_chain_id'])
+    if not chain or not _same_folder(Path(chain[0].get('backup_dir') or BACKUPS_DIR), backup_dir):
+        return True
+    problems = _chain_problems(chain)
+    if problems:
+        print(f"[Backup] The current set is not complete ({'; '.join(problems)})")
+    return bool(problems)
+
+
+@_serialized
 def create_backup(backup_dir=None, db=None):
     """
     Create a backup, automatically deciding between full and incremental.
     
-    Decision logic:
-    - No previous backups → full
-    - Last full backup > 7 days old → full
-    - Otherwise → incremental (only changed files)
+    Full when there is no chain to add to, when nothing more can be added to
+    it (see _chain_is_broken), or when it is a week old. Otherwise incremental:
+    only the files that changed.
     
     Args:
         backup_dir: Optional custom backup directory (for cloud folders)
@@ -439,30 +559,16 @@ def create_backup(backup_dir=None, db=None):
         dict with backup info, or None if no changes (for incremental)
     """
     manifest = load_manifest()
+    backup_dir = Path(backup_dir) if backup_dir else BACKUPS_DIR
     
-    # Decide: full or incremental?
-    need_full = False
-    
-    if not manifest['backups']:
-        need_full = True
-    elif not manifest['last_full_hashes']:
-        need_full = True
-    else:
-        # Check age of last full backup (calendar days)
-        full_backups = [b for b in manifest['backups'] if b['type'] == 'full']
-        if full_backups:
-            last_full = max(full_backups, key=lambda x: x['created_at'])
-            last_full_date = datetime.fromisoformat(last_full['created_at']).date()
-            if (datetime.now().date() - last_full_date).days >= 7:
-                need_full = True
-        else:
-            need_full = True
-    
-    if need_full:
+    if not manifest['last_full_hashes'] or _chain_is_broken(manifest, backup_dir):
         return create_full_backup(backup_dir, db)
-    else:
-        return create_incremental_backup(backup_dir, db)
-
+    
+    # Calendar days since the chain began
+    began = _chain_entries(manifest, manifest['current_chain_id'])[0]['created_at']
+    if (datetime.now().date() - datetime.fromisoformat(began).date()).days >= 7:
+        return create_full_backup(backup_dir, db)
+    return create_incremental_backup(backup_dir, db)
 
 
 def create_full_backup(backup_dir=None, db=None):
@@ -505,8 +611,7 @@ def create_full_backup(backup_dir=None, db=None):
         with _consistent_sources(files) as sources:
             with zipfile.ZipFile(backup_path, 'w', zipfile.ZIP_DEFLATED) as zf:
                 for rel_path, src_path in sources.items():
-                    zf.write(src_path, rel_path)
-                    hashes[rel_path] = get_file_hash(src_path)
+                    hashes[rel_path] = _zip_and_hash(zf, src_path, rel_path)
                     total_size += src_path.stat().st_size
     except OSError as e:
         if backup_path.exists():
@@ -594,7 +699,7 @@ def create_incremental_backup(backup_dir=None, db=None):
         try:
             with zipfile.ZipFile(backup_path, 'w', zipfile.ZIP_DEFLATED) as zf:
                 for rel_path, src_path in changed_files.items():
-                    zf.write(src_path, rel_path)
+                    current_hashes[rel_path] = _zip_and_hash(zf, src_path, rel_path)
                     total_size += src_path.stat().st_size
                 
                 # Include metadata about deleted files
@@ -629,21 +734,37 @@ def create_incremental_backup(backup_dir=None, db=None):
     return backup_info
 
 
-def verify_backup(backup_path):
+def check_backup_file(backup_path):
     """
-    Verify backup zip integrity.
-    Raises exception if corrupted.
+    Raise ValueError if a backup is damaged. Never changes it.
+    
+    Reads every byte, and opens the database if there is one in it: the zip's
+    own checks only prove that it holds what was written, not that what was
+    written was any good.
     """
+    name = Path(backup_path).name
     try:
         with zipfile.ZipFile(backup_path, 'r') as zf:
             bad_file = zf.testzip()
             if bad_file:
-                os.remove(backup_path)
-                raise ValueError(f"Backup verification failed: {bad_file} is corrupted")
-    except zipfile.BadZipFile:
-        os.remove(backup_path)
-        raise ValueError("Backup file is corrupted")
+                raise ValueError(f'{bad_file} in it is corrupted')
+            if DB_ARCNAME in zf.namelist():
+                with tempfile.TemporaryDirectory() as tmp:
+                    _check_database(zf.extract(DB_ARCNAME, tmp))
+    except zipfile.BadZipFile as e:
+        raise ValueError(f'The backup {name} is no good: {e}') from e
+    except ValueError as e:
+        raise ValueError(f'The backup {name} is no good: {e}') from e
 
+
+def verify_backup(backup_path):
+    """Check a backup just written, and discard it if it is no good. Only for
+    the code that wrote it; anything else uses check_backup_file."""
+    try:
+        check_backup_file(backup_path)
+    except ValueError:
+        os.remove(backup_path)
+        raise
 
 
 def list_backups():
@@ -784,15 +905,17 @@ def create_pre_restore_backup():
     if not files:
         return None
     
+    # A damaged database is a reason to restore, not a reason to refuse
     filename = generate_backup_filename('pre_restore', BACKUPS_DIR)
     backup_path = BACKUPS_DIR / filename
     
-    with _consistent_sources(files) as sources:
+    with _consistent_sources(files, damaged_ok=True) as sources:
         with zipfile.ZipFile(backup_path, 'w', zipfile.ZIP_DEFLATED) as zf:
             for rel_path, src_path in sources.items():
-                zf.write(src_path, rel_path)
-    
-    verify_backup(backup_path)
+                _zip_and_hash(zf, src_path, rel_path)
+    with zipfile.ZipFile(backup_path) as zf:
+        if zf.testzip():
+            raise ValueError('The safety copy could not be made. Nothing was restored.')
     
     # Add to manifest
     manifest = load_manifest()
@@ -810,6 +933,35 @@ def create_pre_restore_backup():
     return str(backup_path)
 
 
+def _checked_deletions(backup_path, zf, staging_root):
+    """
+    An incremental's list of deleted files, as paths inside the staging folder.
+    
+    Anyone who can write to the backup folder can write such a list. Libram
+    never writes one that names anything outside, so a backup with one is
+    damaged or has been altered, and is refused whole.
+    """
+    if METADATA_NAME not in zf.namelist():
+        return []
+    refusal = ValueError(f'The backup {Path(backup_path).name} is damaged or has been altered. '
+                         'Nothing was restored.')
+    try:
+        listed = json.loads(zf.read(METADATA_NAME)).get('deleted_files', [])
+    except (ValueError, AttributeError) as e:
+        raise refusal from e
+    if not isinstance(listed, list):
+        raise refusal
+    checked = []
+    for name in listed:
+        if not isinstance(name, str) or not name or '\0' in name:
+            raise refusal
+        path = (staging_root / name).resolve()
+        if staging_root not in path.parents:
+            raise refusal
+        checked.append(path)
+    return checked
+
+
 def _stage_backup_chain(backup_paths, staging_path):
     """
     Rebuild the state captured by a restore point inside `staging_path`.
@@ -824,16 +976,10 @@ def _stage_backup_chain(backup_paths, staging_path):
     
     for backup_path in backup_paths:
         with zipfile.ZipFile(backup_path, 'r') as zf:
-            names = zf.namelist()
-            
-            if METADATA_NAME in names:
-                metadata = json.loads(zf.read(METADATA_NAME))
-                for rel_path in metadata.get('deleted_files', []):
-                    staged_file = (staging_path / rel_path).resolve()
-                    if staged_file.is_relative_to(staging_root) and staged_file.is_file():
-                        staged_file.unlink()
-            
-            for name in names:
+            for staged_file in _checked_deletions(backup_path, zf, staging_root):
+                if staged_file.is_file():
+                    staged_file.unlink()
+            for name in zf.namelist():
                 if name != METADATA_NAME:
                     zf.extract(name, staging_path)
 
@@ -846,12 +992,129 @@ def _replace_file(staged_file, target):
     os.replace(tmp_target, target)
 
 
+# ----------------------------------------------------------------------------
+# A restore is all or nothing. What it replaces is moved aside, not deleted,
+# until everything new is in place, and a journal says how far it got: an error
+# is undone on the spot, and a crash at the next start. All of it happens in
+# data/.restore: `staged` (what is coming), `previous` (what was here) and
+# `journal.json`.
+# ----------------------------------------------------------------------------
+
+def _restore_dir():
+    return DATA_DIR / '.restore'
+
+
+def _replaced_folders():
+    """What a restore replaces besides the database: {name in the backup: folder}."""
+    return {'covers': COVERS_DIR, 'user_backgrounds': USER_BG_DIR}
+
+
+def _move(source, target):
+    """Move a file or folder. `target` is there only once it is all there, even
+    between two disks."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        os.replace(source, target)
+    except OSError as e:
+        if e.errno != errno.EXDEV:
+            raise
+        part = target.with_name(target.name + '.part')
+        _remove(part)
+        if source.is_dir():
+            shutil.copytree(source, part)
+        else:
+            shutil.copy2(source, part)
+        os.replace(part, target)
+        _remove(source)
+
+
+def _remove(path):
+    if path.is_dir() and not path.is_symlink():
+        shutil.rmtree(path)
+    elif os.path.lexists(path):
+        path.unlink()
+
+
+def _put_database(source, live):
+    """Make the database `live` say what `source` says, in one step."""
+    try:
+        if live.exists():
+            _check_database(live)
+    except ValueError:
+        # Too damaged for SQLite to write to: a new file in its place
+        for suffix in ('-wal', '-shm'):
+            _remove(Path(str(live) + suffix))
+        _replace_file(source, live)
+        return
+    live.parent.mkdir(parents=True, exist_ok=True)
+    _copy_database(source, live)
+
+
+def _undo_restore(journal):
+    """Put everything back as it was. Safe to repeat: each step either has
+    happened or has not."""
+    previous = _restore_dir() / 'previous'
+    folders = _replaced_folders()
+    for name, had in journal['folders'].items():
+        live, saved = folders[name], previous / name
+        for child in list(live.iterdir()) if live.is_dir() else []:
+            if child.name not in had or os.path.lexists(saved / child.name):
+                _remove(child)  # the restore brought it
+        for child in list(saved.iterdir()) if saved.is_dir() else []:
+            if not child.name.endswith('.part'):
+                _move(child, live / child.name)
+    if (previous / '.secret_key').exists():
+        _replace_file(previous / '.secret_key', DATA_DIR / '.secret_key')
+    if (previous / 'libram.db').exists():
+        # The one the restore was for, whichever Libram is started on now
+        _put_database(previous / 'libram.db', Path(journal['database']))
+
+
+def recover_interrupted_restore():
+    """
+    Settle a restore that a crash or a power cut stopped. Called as Libram
+    starts, before the database is opened. Returns True if there was one.
+    """
+    folder = _restore_dir()
+    journal_file = folder / 'journal.json'
+    if not journal_file.exists():
+        _remove(folder)  # stopped before anything was replaced
+        return False
+    try:
+        journal = json.loads(journal_file.read_text())
+        if journal['state'] != 'done':
+            _undo_restore(journal)
+            print('[Backup] A restore was interrupted. Everything is as it was before it.')
+        _tidy_after_restore()
+    except Exception as e:
+        raise RuntimeError(f'A restore was interrupted and could not be undone: {e}. What was '
+                           f'there before is in {folder / "previous"}, and in the newest '
+                           f'libram_pre_restore backup in {BACKUPS_DIR}.') from e
+    return True
+
+
+def _tidy_after_restore():
+    """The journal goes last, so that a stop here is taken up again here."""
+    folder = _restore_dir()
+    _remove(folder / 'staged')
+    _remove(folder / 'previous')
+    _remove(folder / 'journal.json')
+    _remove(folder)
+
+
+def wait_for_restore(timeout=120):
+    """
+    Hold on while a restore is replacing things. Requests that save something
+    call this first: what they saved would be neither in the restored data nor
+    in the safety copy.
+    """
+    _no_restore.wait(timeout)
+
+
+@_serialized
 def restore_immediate(restore_point_id):
     """
-    Restore from a backup immediately.
-    
-    This creates a pre-restore safety backup, then extracts and applies
-    the backup directly without requiring an app restart.
+    Restore from a backup, without restarting. A safety copy is made first.
     
     Args:
         restore_point_id: The ID of the restore point to restore from
@@ -860,11 +1123,10 @@ def restore_immediate(restore_point_id):
         dict with restore info
         
     Raises:
-        ValueError: If restore point not found, or one of its files is missing
+        ValueError: if it could not be done. Everything is then as it was.
     """
-    restore_points = get_restore_points()
-    point = next((p for p in restore_points if p['id'] == restore_point_id), None)
-    
+    recover_interrupted_restore()
+    point = next((p for p in get_restore_points() if p['id'] == restore_point_id), None)
     if not point:
         raise ValueError(f"Restore point not found: {restore_point_id}")
     
@@ -872,53 +1134,74 @@ def restore_immediate(restore_point_id):
     if missing:
         raise ValueError(f"Backup file missing: {', '.join(missing)}")
     
-    # Create pre-restore backup first (safety net)
-    create_pre_restore_backup()
-    
-    # Use a temporary staging directory
-    with tempfile.TemporaryDirectory() as staging_dir:
-        staging_path = Path(staging_dir)
+    folder = _restore_dir()
+    staged, previous = folder / 'staged', folder / 'previous'
+    _no_restore.clear()
+    try:
+        # Rebuild the backed-up state, and look at it, before touching anything
+        try:
+            staged.mkdir(parents=True)
+            _stage_backup_chain(point['files_needed'], staged)
+            if not (staged / DB_ARCNAME).is_file():
+                raise ValueError('That backup has no database in it. Nothing was restored.')
+            _check_database(staged / DB_ARCNAME)
+            
+            before = db_fingerprint()
+            create_pre_restore_backup()
+            
+            previous.mkdir()
+            live_db = _db_path()
+            if live_db.exists():
+                try:
+                    _copy_database(live_db, previous / 'libram.db')
+                except sqlite3.Error:
+                    shutil.copy2(live_db, previous / 'libram.db')
+            if (DATA_DIR / '.secret_key').exists():
+                shutil.copy2(DATA_DIR / '.secret_key', previous / '.secret_key')
+            if db_fingerprint() != before:
+                raise ValueError('Something was saved just as the restore began. '
+                                 'Nothing was restored; please try again.')
+            
+            # Covers are always replaced, even when the backup holds none, so that
+            # nothing newer lingers. Backgrounds only if it has some: backups made
+            # before those were added leave the folder alone.
+            folders = {name: live for name, live in _replaced_folders().items()
+                       if name == 'covers' or (staged / name).is_dir()}
+            journal = {'state': 'replacing',
+                       'database': str(live_db.resolve()),
+                       'folders': {name: sorted(os.listdir(live)) if live.is_dir() else []
+                                   for name, live in folders.items()}}
+            _write_json_atomic(folder / 'journal.json', journal)
+        except Exception:
+            _remove(folder)
+            raise
         
-        # Rebuild the backed-up state (full first, then incrementals)
-        _stage_backup_chain(point['files_needed'], staging_path)
+        try:
+            for name, live in folders.items():
+                live.mkdir(parents=True, exist_ok=True)
+                for child in list(live.iterdir()):
+                    _move(child, previous / name / child.name)
+                for child in list((staged / name).iterdir()) if (staged / name).is_dir() else []:
+                    _move(child, live / child.name)
+            if (staged / 'data' / '.secret_key').is_file():
+                _replace_file(staged / 'data' / '.secret_key', DATA_DIR / '.secret_key')
+            _put_database(staged / DB_ARCNAME, live_db)
+            _write_json_atomic(folder / 'journal.json', {**journal, 'state': 'done'})
+        except Exception as e:
+            try:
+                _undo_restore(journal)
+                _tidy_after_restore()
+            except Exception as stuck:
+                raise RuntimeError(f'The restore failed ({e}) and could not be undone ({stuck}). '
+                                   'Restart Libram before doing anything else: it will try again.') from e
+            raise ValueError(f'The restore failed, and everything is as it was: {e}') from e
         
-        # Now apply the restore
-        # Replace database
-        staged_db = staging_path / DB_ARCNAME
-        if staged_db.exists():
-            target_db = _db_path()
-            # Remove stale WAL/SHM sidecar files. A concurrent connection
-            # (e.g. the session-status poller in another Waitress thread)
-            # can leave these behind, and SQLite pairing a stale WAL with
-            # the freshly restored db file is undefined behavior.
-            for suffix in ('-wal', '-shm'):
-                sidecar = Path(str(target_db) + suffix)
-                if sidecar.exists():
-                    sidecar.unlink()
-            _replace_file(staged_db, target_db)
-        
-        # Replace secret key if present
-        staged_key = staging_path / 'data' / '.secret_key'
-        if staged_key.exists():
-            _replace_file(staged_key, DATA_DIR / '.secret_key')
-        
-        # Replace covers. Always start from an empty folder, even when the
-        # backup holds no covers, so nothing newer than the backup lingers.
-        staged_covers = staging_path / 'covers'
-        if COVERS_DIR.exists():
-            shutil.rmtree(COVERS_DIR)
-        if staged_covers.exists():
-            shutil.copytree(staged_covers, COVERS_DIR)
-        else:
-            COVERS_DIR.mkdir(parents=True, exist_ok=True)
-        
-        # Replace uploaded backgrounds, if this backup includes them
-        # (backups made before they were added leave the folder untouched)
-        staged_backgrounds = staging_path / 'user_backgrounds'
-        if staged_backgrounds.exists():
-            if USER_BG_DIR.exists():
-                shutil.rmtree(USER_BG_DIR)
-            shutil.copytree(staged_backgrounds, USER_BG_DIR)
+        try:
+            _tidy_after_restore()
+        except OSError as e:
+            print(f'[Backup] Restored, but tidying up is left for the next start: {e}')
+    finally:
+        _no_restore.set()
     
     return {
         'restored_at': datetime.now().isoformat(),
@@ -927,6 +1210,18 @@ def restore_immediate(restore_point_id):
     }
 
 
+def _newest_working_chain(chains):
+    """The id of the newest chain that restores to its end, or None. Every byte
+    is read: this decides what may be deleted."""
+    for chain_id in sorted((c for c in chains if chains[c]['full']),
+                           key=lambda c: chains[c]['full']['created_at'], reverse=True):
+        chain = chains[chain_id]
+        if not _chain_problems([chain['full'], *chain['incrementals']], thorough=True):
+            return chain_id
+    return None
+
+
+@_serialized
 def cleanup_old_backups(retention, custom_location=None):
     """
     Delete backups older than the retention period.
@@ -938,9 +1233,8 @@ def cleanup_old_backups(retention, custom_location=None):
     - 'forever': no deletion
     
     Rules:
-    - Always keep at least one valid restore point
-    - Delete entire chains when their newest incremental exceeds retention
-    - Only delete if a newer chain exists
+    - Delete entire chains, when the newest backup in one exceeds retention
+    - ... and only when a newer chain has just been read through and works
     - Safety (pre-restore) backups older than the retention period are deleted
     """
     if retention == 'forever':
@@ -994,7 +1288,19 @@ def cleanup_old_backups(retention, custom_location=None):
         if newest_date < cutoff_date:
             chains_to_delete.append(chain_id)
     
-    for chain_id in chains_to_delete:
+    old_safety = [b for b in safety_backups if b['created_at'] < cutoff_date]
+    if not chains_to_delete and not old_safety:
+        return
+    
+    # Being the newest is not enough: with a file of it gone, it would let the
+    # last good chain be deleted
+    working = _newest_working_chain(chains)
+    if working is None:
+        print('[Backup] No backup could be read through, so no old one was removed')
+        return
+    newer = sorted_chain_ids[:sorted_chain_ids.index(working)]
+    
+    for chain_id in [c for c in chains_to_delete if c in newer]:
         chain = chains[chain_id]
         
         for incr in chain['incrementals']:
@@ -1013,14 +1319,13 @@ def cleanup_old_backups(retention, custom_location=None):
         manifest_changed = True
     
     # Clean up old safety backups
-    for backup in safety_backups:
-        if backup['created_at'] < cutoff_date:
-            backup_path = Path(backup.get('backup_dir') or backup_dir) / backup['filename']
-            if _is_backup_name(backup['filename']) and backup_path.exists():
-                backup_path.unlink()
-            if backup in manifest['backups']:
-                manifest['backups'].remove(backup)
-                manifest_changed = True
+    for backup in old_safety:
+        backup_path = Path(backup.get('backup_dir') or backup_dir) / backup['filename']
+        if _is_backup_name(backup['filename']) and backup_path.exists():
+            backup_path.unlink()
+        if backup in manifest['backups']:
+            manifest['backups'].remove(backup)
+            manifest_changed = True
     
     if manifest_changed:
         save_manifest(manifest)
@@ -1104,6 +1409,34 @@ def record_backup_state(fingerprint):
     })
 
 
+def record_backup_error(message):
+    """
+    Remember that something went wrong with an automatic backup. It runs as you
+    log out or as Libram stops, with nobody there to tell, so it is shown at the
+    next login, until a backup succeeds. Kept with the state, not in the
+    database: a write there would be a change to back up.
+    """
+    print(f'[Backup] {message}')
+    try:
+        _write_backup_state({**_read_backup_state(), 'error': {
+            'message': str(message), 'at': datetime.now().isoformat()}})
+    except OSError as e:
+        print(f'[Backup] That could not be noted either: {e}')
+
+
+def get_backup_error():
+    """What went wrong last, as {'message', 'when'}, or None."""
+    error = _read_backup_state().get('error')
+    if not isinstance(error, dict):
+        return None
+    try:
+        when = _format_restore_time(error.get('at'))
+    except (TypeError, ValueError):
+        when = ''
+    return {'message': error.get('message', ''), 'when': when}
+
+
+@_serialized
 def check_and_run_auto_backup(db, backup_dir=None):
     """
     Check if auto-backup is due and create one if needed.
@@ -1152,27 +1485,30 @@ def check_and_run_auto_backup(db, backup_dir=None):
     if current is None:
         return None
     
-    if current == state.get('last_backup_hash'):
-        # No changes - just record that we checked
+    if backup_dir is None:
+        backup_dir = get_backup_dir(db)
+    
+    if current == state.get('last_backup_hash') and not _chain_is_broken(load_manifest(), backup_dir):
+        # No changes, and the backups are all there - just record that we checked
         record_backup_state(current)
         return None
     
     # Data changed and backup is due - create backup
-    if backup_dir is None:
-        backup_dir = get_backup_dir(db)
-    
     result = create_backup(backup_dir, db)
     
+    # Also when create_backup found no file-level changes (a manual backup had
+    # them already), so the check isn't repeated at every logout. Before the
+    # clean-up: that cannot undo or fail the backup.
+    record_backup_state(current)
+    
     if result:
-        # Cleanup old backups
         retention = db.get_setting('backup_retention', '6_months')
         if retention != 'forever':
             custom_loc = db.get_setting('backup_location', '')
-            cleanup_old_backups(retention, custom_loc if custom_loc else None)
-        
-    # Also when create_backup found no file-level changes (a manual backup had
-    # them already), so the check isn't repeated at every logout
-    record_backup_state(current)
+            try:
+                cleanup_old_backups(retention, custom_loc if custom_loc else None)
+            except Exception as e:
+                record_backup_error(f'The backup was made, but old ones could not be cleared away: {e}')
     
     return result
 

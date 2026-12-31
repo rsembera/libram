@@ -9,7 +9,7 @@ import os
 from datetime import date
 from typing import Optional
 from flask import Blueprint, render_template, request, redirect, url_for, current_app, jsonify, session
-from core import paths
+from core import backup, paths
 from core.fortunes import get_fortune
 from core.astrology import get_astrology_line
 from core.thumbnails import delete_thumbnail
@@ -77,6 +77,7 @@ def index():
                           today=date.today(),
                           fortune=session.get('fortune') or get_fortune(),
                           astrology=get_astrology_line(),
+                          backup_error=backup.get_backup_error(),
                           show_astrology=db.get_setting('show_astrology', '1') != '0',
                           # Only pre-fills the search box; home.js does the filtering
                           search=request.args.get('search', '').strip(),

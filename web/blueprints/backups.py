@@ -58,6 +58,7 @@ def backups_page():
     return render_template('backups.html', 
                           restore_points=restore_points,
                           status=status,
+                          backup_error=backup.get_backup_error(),
                           auto_frequency=auto_frequency,
                           retention=retention,
                           backup_location=backup_location,
@@ -180,8 +181,9 @@ def _apply_retention(db):
         if retention != 'forever':
             custom_loc = db.get_setting('backup_location', '')
             backup.cleanup_old_backups(retention, custom_loc if custom_loc else None)
-    except Exception:
-        pass  # The backup stands; the old ones stay until the next one.
+    except Exception as e:
+        # The backup stands; the old ones stay until the next one.
+        backup.record_backup_error(f'The backup was made, but old ones could not be cleared away: {e}')
 
 
 def check_auto_backup(app):
@@ -198,5 +200,6 @@ def check_auto_backup(app):
     # Run auto-backup check
     try:
         backup.check_and_run_auto_backup(db)
-    except Exception:
-        pass  # Silently fail for auto-backups
+    except Exception as e:
+        # Nobody is there to see it: kept, and shown at the next login
+        backup.record_backup_error(f'The automatic backup was not made: {e}')

@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import zipfile
 from contextlib import contextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -184,6 +185,9 @@ def test_a_backup_with_no_folder_recorded_is_not_looked_for_in_the_current_one()
         backups.mkdir()
         for folder in (here, backups):
             (folder / old).write_text('zip')
+        # The newer one has to work, or the old one is kept
+        with zipfile.ZipFile(backups / new, 'w') as zf:
+            zf.writestr('data/libram.db', b'')
         long_ago = (datetime.now() - timedelta(days=900)).isoformat()
         before = os.getcwd()
         with swapped(backup, BACKUPS_DIR=backups, MANIFEST_FILE=backups / 'manifest.json'):

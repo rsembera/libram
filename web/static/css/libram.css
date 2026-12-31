@@ -394,6 +394,12 @@
 .band .textbtn { color: var(--band-ink); font-weight: 400; }
 .band .textbtn.strong { color: var(--amber-text); font-weight: 600; }
 
+/* A backup that failed while nobody was looking */
+.trouble { max-width: calc(1200px - 4rem); margin: 1rem 1.25rem 0; padding: 0.875rem 1rem; border-radius: 0.625rem; background: var(--danger-wash); color: var(--danger); overflow-wrap: anywhere; }
+.trouble a { color: inherit; font-weight: 600; white-space: nowrap; }
+@media (min-width: 640px) { .trouble { margin-inline: 2rem; } }
+@media (min-width: 1200px) { .trouble { margin-inline: auto; } }
+
 /* The date, the sky, and a word from the creature */
 .fortune {
     padding: 0.875rem 1.25rem 0;
