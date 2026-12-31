@@ -127,7 +127,7 @@
 
     <section class="timeline" aria-label="Timeline">
         {% for group in year_groups %}
-        <details class="year"{{ ' open' if loop.first }}>
+        <details class="year" data-year="{{ group.year }}"{{ ' open' if loop.first }}>
             <summary><h2 class="grimoire">{{ group.year }}</h2><span class="quiet">{{ count(group.books|length, 'book', 'books') }}, {{ count(group.pages, 'page', 'pages') }} read</span></summary>
             <div class="rows">
                 <div class="columns" aria-hidden="true"><span class="right">No.</span><span class="c-book">Book</span><span>Type</span><span>Rating</span><span>Read</span><span class="right">Pages</span></div>

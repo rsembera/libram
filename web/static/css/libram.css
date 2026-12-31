@@ -690,7 +690,8 @@ dialog .form-group { margin-bottom: 1.125rem; }
 dialog [data-gave-up] { margin-top: 0.875rem; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 0.625rem; margin-top: 1.25rem; }
 
-dialog.lightbox { width: auto; max-width: 95vw; padding: 0; background: none; box-shadow: none; }
+/* Safari stretches a dialog of width auto across the window, and rings it */
+dialog.lightbox { width: fit-content; max-width: 95vw; outline: none; cursor: zoom-out; padding: 0; background: none; box-shadow: none; }
 dialog.lightbox img { display: block; max-width: 95vw; max-height: 92dvh; border-radius: 4px; }
 
 /* Rating: five stars and none, as radio buttons */

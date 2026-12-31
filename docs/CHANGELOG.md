@@ -16,8 +16,10 @@ The refresh of December 30, with real data put out of harm's way and a new form 
 - Every date is picked on Libram's own calendar, in the Finish box and for pauses too. It works from the keyboard, and days before the book was begun cannot be picked.
 - Dropdowns are Libram's own, not the browser's, and each font in the list is shown in itself.
 - Book types shows how many books wear each type. Backups have a Restore button that names the day, and all but the latest six are folded away.
+- **Home remembers your place.** Coming back from a book, by the Back button or by a link, finds the page where you left it: the same book at the same height, the same years open, the same search.
 
 ### Fixes
+- In Safari, a cover seen large was at the left, in a ring round the whole window.
 - Settings did not show which of day, night or match device was chosen.
 - A second book type with the same name is refused without losing what was typed.
 - **Covers are shown whole, in their own proportions.** They were cropped to one shape, and on a book's page stretched to the height of the text beside them.
