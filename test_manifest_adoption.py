@@ -36,9 +36,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 
+import testguard  # noqa: E402,F401 - before any project import
+
 from core import backup                      # noqa: E402
 
-_PATH_ATTRS = ('APP_ROOT', 'DATA_DIR', 'COVERS_DIR', 'BACKUPS_DIR', 'MANIFEST_FILE', 'USER_BG_DIR')
+_PATH_ATTRS = ('DATA_DIR', 'COVERS_DIR', 'BACKUPS_DIR', 'MANIFEST_FILE', 'USER_BG_DIR')
 
 
 @contextmanager
@@ -54,7 +56,6 @@ def sandbox():
     with tempfile.TemporaryDirectory() as tmp:
         tmp_path = Path(tmp)
         root = tmp_path / 'libram'
-        backup.APP_ROOT = root
         backup.DATA_DIR = root / 'data'
         backup.COVERS_DIR = root / 'covers'
         backup.BACKUPS_DIR = root / 'backups'

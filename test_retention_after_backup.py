@@ -26,6 +26,8 @@ from flask import Flask
 
 sys.path.insert(0, str(Path(__file__).parent))
 
+import testguard  # noqa: E402,F401 - before any project import
+
 from core import backup                      # noqa: E402
 from web.blueprints import backups as bp     # noqa: E402
 

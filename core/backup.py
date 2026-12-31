@@ -35,13 +35,13 @@ import shutil
 from datetime import datetime, timedelta
 from pathlib import Path
 
-# App root is parent of 'core' directory
-APP_ROOT = Path(__file__).parent.parent
-DATA_DIR = APP_ROOT / 'data'
-COVERS_DIR = APP_ROOT / 'covers'
-BACKUPS_DIR = APP_ROOT / 'backups'
+from core import paths
+
+DATA_DIR = paths.DATA_DIR
+COVERS_DIR = paths.COVERS_DIR
+BACKUPS_DIR = paths.BACKUPS_DIR
 MANIFEST_FILE = BACKUPS_DIR / 'manifest.json'
-USER_BG_DIR = APP_ROOT / 'web' / 'static' / 'user_backgrounds'
+USER_BG_DIR = paths.USER_BG_DIR
 
 # Name of the database inside every backup zip. Fixed, regardless of where
 # the live database file actually lives (see _db_path).
@@ -56,8 +56,9 @@ _BACKUP_NAME_RE = re.compile(
 
 def _db_path() -> Path:
     """Path of the live database. Honours LIBRAM_DB_PATH, like the web app."""
-    override = os.environ.get('LIBRAM_DB_PATH')
-    return Path(override) if override else DATA_DIR / 'libram.db'
+    if os.environ.get('LIBRAM_DB_PATH', '').strip():
+        return paths.db_path()
+    return DATA_DIR / 'libram.db'
 
 
 def ensure_backup_dir():
@@ -654,7 +655,7 @@ def list_backups():
     backups = []
     
     for backup in manifest['backups']:
-        backup_dir = Path(backup.get('backup_dir', BACKUPS_DIR))
+        backup_dir = Path(backup.get('backup_dir') or BACKUPS_DIR)
         backup_path = backup_dir / backup['filename']
         
         if backup_path.exists():
@@ -997,14 +998,14 @@ def cleanup_old_backups(retention, custom_location=None):
         chain = chains[chain_id]
         
         for incr in chain['incrementals']:
-            incr_path = Path(incr.get('backup_dir', backup_dir)) / incr['filename']
+            incr_path = Path(incr.get('backup_dir') or backup_dir) / incr['filename']
             if _is_backup_name(incr['filename']) and incr_path.exists():
                 incr_path.unlink()
             if incr in manifest['backups']:
                 manifest['backups'].remove(incr)
         
         if chain['full']:
-            full_path = Path(chain['full'].get('backup_dir', backup_dir)) / chain['full']['filename']
+            full_path = Path(chain['full'].get('backup_dir') or backup_dir) / chain['full']['filename']
             if _is_backup_name(chain['full']['filename']) and full_path.exists():
                 full_path.unlink()
             if chain['full'] in manifest['backups']:
@@ -1014,7 +1015,7 @@ def cleanup_old_backups(retention, custom_location=None):
     # Clean up old safety backups
     for backup in safety_backups:
         if backup['created_at'] < cutoff_date:
-            backup_path = Path(backup.get('backup_dir', backup_dir)) / backup['filename']
+            backup_path = Path(backup.get('backup_dir') or backup_dir) / backup['filename']
             if _is_backup_name(backup['filename']) and backup_path.exists():
                 backup_path.unlink()
             if backup in manifest['backups']:

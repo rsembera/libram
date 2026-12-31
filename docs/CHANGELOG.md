@@ -4,6 +4,21 @@ All notable changes to Libram, organized by date.
 
 ---
 
+## December 31, 2026 — Real data out of harm's way
+
+### Fixes
+- **Starting Libram on another database could delete every cover.** At startup it removes covers that no book uses, and it asked whichever database it was started on, even one set with `LIBRAM_DB_PATH` for a try-out. It now does this only for the covers folder's own database, and never when that database has no books.
+- A backup entry with a blank folder in the manifest was looked for, and could be deleted, in whatever folder Libram had been started from. It now means the backups folder.
+- An empty `LIBRAM_DB_PATH` counts as not set; a relative one is refused.
+
+### New
+- `LIBRAM_HOME` moves all of Libram's data to another folder, for a test or a try-out.
+
+### Implementation
+- The tests refuse to run in a folder that holds real data, and write only to a temporary folder: `testguard.py`, `conftest.py`, `core/paths.py`, `test_real_data_is_safe.py`. Prompted by the loss of EdgeCase's live folder to a test on December 29.
+
+---
+
 ## December 30, 2026 — The shelf, pausing, and a new look
 
 The version before this one is kept as Libram Classic, in a folder of its own.

@@ -14,6 +14,8 @@ from pathlib import Path
 # Add project root to path
 sys.path.insert(0, str(Path(__file__).parent))
 
+import testguard  # noqa: E402,F401 - before any project import
+
 from core.backup import cleanup_old_backups, save_manifest, load_manifest, MANIFEST_FILE
 
 

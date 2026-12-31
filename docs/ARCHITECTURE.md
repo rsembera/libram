@@ -11,7 +11,9 @@ Libram follows the Flask application factory pattern with blueprints for route o
 ```
 libram/
 ├── main.py                  # Entry point (Waitress server, CLI args)
+├── testguard.py             # Keeps the tests away from real data (see DEV_NOTES)
 ├── core/                    # Business logic (no Flask dependency except database.py's g)
+│   ├── paths.py             # Where the data lives (LIBRAM_HOME, LIBRAM_DB_PATH)
 │   ├── database.py          # All SQLite operations, schema, migrations
 │   ├── backup.py            # Backup/restore logic, hash-based change detection
 │   ├── fortunes.py          # Lazy-loads fortunes.json on first call

@@ -7,18 +7,16 @@ from __future__ import annotations
 
 import os
 from datetime import date
-from pathlib import Path
 from typing import Optional
 from flask import Blueprint, render_template, request, redirect, url_for, current_app, jsonify, session
+from core import paths
 from core.fortunes import get_fortune
 from core.astrology import get_astrology_line
 from core.thumbnails import delete_thumbnail
 
 books_bp = Blueprint('books', __name__)
 
-# App root is parent of 'web/blueprints' directory
-APP_ROOT = Path(__file__).parent.parent.parent
-COVERS_DIR = str(APP_ROOT / 'covers')
+COVERS_DIR = str(paths.COVERS_DIR)
 
 
 def _delete_cover_file(filename: Optional[str]) -> None:

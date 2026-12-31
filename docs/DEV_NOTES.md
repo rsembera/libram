@@ -4,6 +4,21 @@ Patterns, gotchas, and lessons learned during Libram development. Reference for 
 
 ---
 
+## Real Data and the Tests
+
+Libram keeps its reading log in the folder the code is in, so a checkout that is used is also a checkout with real records in it. On December 29, 2026 a test's clean-up line in EdgeCase was given an empty path, which means the current folder, and deleted a live folder. The rules here since:
+
+- **Work in a separate clone.** The live folder is only ever updated with git, after a backup. No tests, scripts or edits there.
+- **The tests refuse to start beside real data.** `testguard.py` looks for `data/libram.db`, `data/.secret_key`, `backups/`, `covers/`, uploaded backgrounds and `docs/private/`. Every `test_*.py` imports it before anything of Libram's, so running one directly is covered too, and `conftest.py` does the same for pytest. A test checks that none forgets.
+- **Everything the tests write is in one temporary folder**, removed at the end, and they run from inside it.
+- **`LIBRAM_HOME` moves all of Libram's data** (database, key, covers, backups, backgrounds) to another folder; `core/paths.py` is the one place those paths are worked out. Use it to try the app out: `LIBRAM_HOME=/tmp/try LIBRAM_PORT=8197 ./venv/bin/python main.py`. `LIBRAM_DB_PATH` moves only the database.
+- **An empty path counts as not set, and a relative one is refused.**
+- **The covers clean-up at startup** (`cleanup_orphaned_covers()`) works only on the database that belongs to that covers folder, and never when it has no books. Started on another database it used to delete every cover.
+
+On the Mac, `~/.config/libram-dev/run-tests.sh` runs the tests with macOS refusing writes to the rest of the home folder.
+
+---
+
 ## Pages Per Month — Proportional Attribution
 
 **What it does:** The "Pages Per Month" chart distributes each book's pages across the calendar months its reading spanned, weighted by how many days fell in each month. A book read June 27 → July 12 (4 days in June, 12 in July) splits its pages 25% / 75%.
@@ -23,8 +38,6 @@ Patterns, gotchas, and lessons learned during Libram development. Reference for 
 The day of a pause is a day off; the day of the return is a day of reading. So a pause from the 11th to the 21st is 10 days off, `(to - from).days`, and one that ends the day it began is no pause at all: `_close_pause()` deletes it, which makes Pause pressed by accident harmless. Pausing again on the day of a return reopens the same pause.
 
 Pause dates are ISO text rather than local-midnight timestamps, so day arithmetic on them never meets a clock change.
-
-**Testing the app against another database:** starting Libram deletes covers that its database doesn't mention (`cleanup_orphaned_covers()`), from the `covers/` folder beside the code. Never point `LIBRAM_DB_PATH` at a test database from a checkout with real covers; copy the checkout first. `test_shelf_and_pauses.py` switches the tidying off.
 
 ---
 
@@ -160,7 +173,7 @@ if current_hash == last_hash:  # Then check hash
 - A manifest adopted from a backup folder is not trusted: `_adoptable_entry()` keeps only entries that name a Libram backup, by bare file name, present in a folder that was searched, and records it there. The retention cleanup deletes only files named like Libram backups. Anyone who can write to the backup folder can write its `manifest.json`.
 - **Shared backup rules.** This backup system is one of five siblings (EdgeCase, MailRepo, Hermanubis, Libram, Daybook) that were copied from one another and have since diverged. The rules all five must obey are kept in one place, in the EdgeCase repo: `../edgecase/docs/Backup_Rules.md` (https://github.com/rsembera/edgecase/blob/main/docs/Backup_Rules.md). Before closing any change to backup, restore or pruning code, check it against those rules, and check the same spot in the other four apps.
 
-**Tests:** `test_backup_restore.py` (runs entirely in temp folders); `test_manifest_adoption.py` and `test_retention_after_backup.py`. All are plain scripts (`./venv/bin/python <file>`), so they run anywhere the app does, with no pytest needed.
+**Tests:** `test_backup_restore.py` (runs entirely in temp folders); `test_manifest_adoption.py` and `test_retention_after_backup.py`. All are plain scripts (`./venv/bin/python <file>`) and also run under pytest.
 
 ---
 
@@ -215,7 +228,8 @@ These patterns are shared with Synesius and/or EdgeCase:
 | `LIBRAM_HOST` | `127.0.0.1` | Server bind address |
 | `LIBRAM_PORT` | `8090` | Server port |
 | `LIBRAM_SECRET_KEY` | (auto-generated) | Flask secret key override |
-| `LIBRAM_DB_PATH` | `data/libram.db` | Database file location |
+| `LIBRAM_HOME` | the app's folder | Folder for all of Libram's data (a full path) |
+| `LIBRAM_DB_PATH` | `data/libram.db` | Database file location (a full path) |
 | `LIBRAM_BROWSER` | unset | Set to `1` to auto-open browser on start |
 | `LIBRAM_DESKTOP` | unset | Set to `1` for desktop mode (heartbeat monitoring) |
 | `LIBRAM_THREADS` | `8` | Waitress worker threads |

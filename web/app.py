@@ -12,10 +12,8 @@ from pathlib import Path
 from flask import Flask, g, request, session, jsonify, send_from_directory
 from flask.sessions import SecureCookieSessionInterface
 
+from core import paths
 from core.database import Database
-
-# App root is parent of 'web' directory
-APP_ROOT = Path(__file__).parent.parent
 
 
 # Cloth bindings. All dark enough for the pale gold lettering.
@@ -44,7 +42,7 @@ EMBLEMS = (
 
 def _get_or_create_secret_key() -> str:
     """Get secret key from file, or generate and store a new one."""
-    key_path = APP_ROOT / 'data' / '.secret_key'
+    key_path = paths.DATA_DIR / '.secret_key'
 
     if key_path.exists():
         return key_path.read_text().strip()
@@ -94,10 +92,7 @@ def create_app() -> Flask:
     app.config['MAX_CONTENT_LENGTH'] = 10 * 1024 * 1024  # 10 MB
     
     # Database path
-    app.config['DATABASE_PATH'] = os.environ.get(
-        'LIBRAM_DB_PATH',
-        str(APP_ROOT / 'data' / 'libram.db')
-    )
+    app.config['DATABASE_PATH'] = str(paths.db_path())
     
     # Register template filters
     @app.template_filter('short_date')
@@ -124,7 +119,7 @@ def create_app() -> Flask:
     def has_cover(book):
         """Whether a book has cover art, and the file is really there."""
         name = book.get('cover_filename')
-        return bool(name) and (APP_ROOT / 'covers' / Path(name).name).is_file()
+        return bool(name) and (paths.COVERS_DIR / Path(name).name).is_file()
     
     @app.template_global('longest_word')
     def longest_word(title):
@@ -200,7 +195,7 @@ def create_app() -> Flask:
     
     # Generate thumbnails for any covers that don't have them yet
     from core.thumbnails import generate_missing_thumbnails
-    covers_dir = str(APP_ROOT / 'covers')
+    covers_dir = str(paths.COVERS_DIR)
     generate_missing_thumbnails(covers_dir)
     
     # Remove app-generated covers no longer referenced by any book

@@ -13,6 +13,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 
+import testguard  # noqa: E402,F401 - before any project import
+
 from core.database import Database, _to_timestamp, distribute_pages_across_months  # noqa: E402
 
 results = []
@@ -43,7 +45,7 @@ OLD_BOOKS = """
 """
 
 
-def test_upgrade(folder):
+def check_upgrade(folder):
     print('\nUpgrading an old database')
     path = os.path.join(folder, 'old.db')
     old = sqlite3.connect(path)
@@ -83,7 +85,7 @@ def test_upgrade(folder):
     check('an upgraded database is left alone', len(copies), 1)
 
 
-def test_shelf(folder):
+def check_shelf(folder):
     print('\nThe shelf')
     db = fresh(folder)
     read = db.add_book('Read', 'A', 100, date(2026, 1, 1), date(2026, 1, 10))
@@ -115,7 +117,7 @@ def test_shelf(folder):
     db.close()
 
 
-def test_pauses(folder):
+def check_pauses(folder):
     print('\nPauses')
     db = fresh(folder, 'pauses.db')
     b = db.add_book('W', 'L', 300, date(2026, 11, 1))
@@ -159,7 +161,7 @@ def test_pauses(folder):
     db.close()
 
 
-def test_months():
+def check_months():
     print('\nPages by month')
     # Read June 21-30, off all July, back August 1-10
     split = distribute_pages_across_months(date(2026, 6, 21), date(2026, 8, 10), 200,
@@ -170,17 +172,11 @@ def test_months():
     check('pages are never lost', sum(split.values()), 50.0)
 
 
-def test_pages(folder):
+def check_pages(folder):
     """The routes, through Flask's test client, on a database of their own."""
     print('\nThe pages')
     os.environ['LIBRAM_DB_PATH'] = os.path.join(folder, 'web.db')
     import web.app as webapp
-    import web.blueprints.covers as covers
-    import core.thumbnails
-    # Starting the app tidies the covers folder against its database: keep it
-    # away from the real one
-    covers.cleanup_orphaned_covers = lambda path: 0
-    core.thumbnails.generate_missing_thumbnails = lambda folder: 0
     app = webapp.create_app()
     db = Database(os.environ['LIBRAM_DB_PATH']).connect()
     db.set_password('secret1')
@@ -236,13 +232,22 @@ def test_pages(folder):
     db.close()
 
 
-if __name__ == '__main__':
+def test_everything():
+    """All of the above, in order. (pytest runs this one.)"""
     with tempfile.TemporaryDirectory() as tmp:
-        test_upgrade(tmp)
-        test_shelf(tmp)
-        test_pauses(tmp)
-        test_months()
-        test_pages(tmp)
+        try:
+            check_upgrade(tmp)
+            check_shelf(tmp)
+            check_pauses(tmp)
+            check_months()
+            check_pages(tmp)
+        finally:
+            os.environ.pop('LIBRAM_DB_PATH', None)
+    return bool(results) and all(results)
+
+
+if __name__ == '__main__':
+    test_everything()
     print('\n' + '=' * 40)
     print('ALL TESTS PASSED' if all(results) else f'{results.count(False)} TEST(S) FAILED')
     sys.exit(0 if all(results) else 1)

@@ -12,11 +12,9 @@ import hmac
 import sqlite3
 from collections import Counter
 from datetime import datetime, date, timedelta
-from pathlib import Path
 from typing import Iterable, Optional
 
-# App root is parent of 'core' directory
-APP_ROOT = Path(__file__).parent.parent
+from core import paths
 
 
 def distribute_pages_across_months(
@@ -108,10 +106,10 @@ class Database:
         Initialize database connection.
         
         Args:
-            db_path: Path to database file. Defaults to <app_root>/data/libram.db
+            db_path: Path to database file. Defaults to the live one (core/paths.py)
         """
-        if db_path is None:
-            db_path = str(APP_ROOT / 'data' / 'libram.db')
+        if not db_path:
+            db_path = str(paths.db_path())
         
         self.db_path = db_path
         self.conn = None

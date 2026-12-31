@@ -11,15 +11,14 @@ import requests
 from pathlib import Path
 from flask import Blueprint, g, request, jsonify, send_file, Response
 
+from core import paths
 from core.thumbnails import generate_thumbnail, delete_thumbnail
 
 logger = logging.getLogger(__name__)
 
 covers_bp = Blueprint('covers', __name__, url_prefix='/covers')
 
-# App root is parent of 'web/blueprints' directory
-APP_ROOT = Path(__file__).parent.parent.parent
-COVERS_DIR = str(APP_ROOT / 'covers')
+COVERS_DIR = str(paths.COVERS_DIR)
 
 # Ensure covers directory exists
 os.makedirs(COVERS_DIR, exist_ok=True)
@@ -53,14 +52,23 @@ def cleanup_orphaned_covers(db_path: str) -> int:
     Orphans accumulate when a cover is uploaded but the book form is
     abandoned before saving. Runs at startup. Deliberately conservative:
     - Never deletes anything if the database can't be read
+    - Only for the covers folder's own database. Started on another one
+      (LIBRAM_DB_PATH, for a try-out or a test), every cover looks like an
+      orphan, and the real library's covers would all be deleted
+    - Never when the database has no books: that is a new or lost database
+      beside a folder of covers, and the covers may be all that is left
     - Only deletes files matching Libram's own uuid naming pattern
     
     Returns the number of covers removed.
     """
     from core.database import Database
+    if not db_path or Path(db_path).resolve() != (Path(COVERS_DIR).parent / 'data' / 'libram.db').resolve():
+        return 0
     try:
         with Database(db_path) as db:
             cursor = db.conn.cursor()
+            if cursor.execute("SELECT COUNT(*) FROM books").fetchone()[0] == 0:
+                return 0
             cursor.execute(
                 "SELECT cover_filename FROM books WHERE cover_filename IS NOT NULL"
             )

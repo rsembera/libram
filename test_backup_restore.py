@@ -19,9 +19,11 @@ from pathlib import Path
 # Add project root to path
 sys.path.insert(0, str(Path(__file__).parent))
 
+import testguard  # noqa: E402,F401 - before any project import
+
 import core.backup as backup
 
-_PATH_ATTRS = ('APP_ROOT', 'DATA_DIR', 'COVERS_DIR', 'BACKUPS_DIR', 'MANIFEST_FILE', 'USER_BG_DIR')
+_PATH_ATTRS = ('DATA_DIR', 'COVERS_DIR', 'BACKUPS_DIR', 'MANIFEST_FILE', 'USER_BG_DIR')
 
 
 @contextmanager
@@ -31,7 +33,6 @@ def sandbox():
     saved_env = os.environ.pop('LIBRAM_DB_PATH', None)
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
-        backup.APP_ROOT = root
         backup.DATA_DIR = root / 'data'
         backup.COVERS_DIR = root / 'covers'
         backup.BACKUPS_DIR = root / 'backups'
