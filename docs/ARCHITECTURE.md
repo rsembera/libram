@@ -153,7 +153,7 @@ Triggered on logout and app shutdown (not login):
 
 1. Check frequency setting (startup/daily/weekly/manual)
 2. For daily/weekly, compare calendar dates (not hours elapsed)
-3. Compare the database file's SHA-256 against the hash recorded at the last backup (`data/.backup_state.json`) — skip if unchanged
+3. Compare a hash of the database's contents (`db_fingerprint()`, which leaves out the `modified_at` columns) against the one recorded at the last backup (`data/.backup_state.json`) — skip if unchanged
 4. Checkpoint WAL, then zip a consistent snapshot of the database (SQLite backup API) plus covers and uploaded backgrounds
 5. If a backup was made, run retention cleanup (1 month / 6 months / 1 year / forever)
 

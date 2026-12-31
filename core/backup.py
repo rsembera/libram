@@ -1054,29 +1054,52 @@ def _write_backup_state(state):
     _write_json_atomic(state_file, state)
 
 
-def _get_db_hash():
-    """Calculate SHA-256 hash of the database file."""
+def db_fingerprint():
+    """
+    A hash of what the database says, to tell whether anything has changed.
+    
+    Not of the file's bytes, and without the modified_at columns: trying a
+    colour and going back to the old one, or choosing the one already in use,
+    moves a timestamp and nothing else, and used to make a backup each time.
+    
+    If the contents cannot be read, the hash is of the file, which will look
+    changed: when in doubt, make the backup.
+    """
     db_path = _db_path()
     if not db_path.exists():
         return None
-    return get_file_hash(db_path)
+    try:
+        with contextlib.closing(sqlite3.connect(str(db_path))) as conn:
+            conn.execute('BEGIN')  # one moment for all the tables
+            sha256 = hashlib.sha256()
+            tables = conn.execute("""SELECT name, sql FROM sqlite_master
+                                     WHERE type = 'table' AND name NOT LIKE 'sqlite_%'
+                                     ORDER BY name""").fetchall()
+            for name, sql in tables:
+                sha256.update(repr((name, sql)).encode())
+                columns = [row[1] for row in conn.execute(f'PRAGMA table_info("{name}")')
+                           if row[1] != 'modified_at']
+                listed = ', '.join(f'"{column}"' for column in columns)
+                # In an order of their own, not the order they were written in
+                rows = sorted(repr(row) for row in conn.execute(f'SELECT {listed} FROM "{name}"'))
+                for row in rows:
+                    sha256.update(row.encode())
+            return sha256.hexdigest()
+    except sqlite3.Error:
+        return get_file_hash(db_path)
 
 
-def record_backup_state(db=None):
+def record_backup_state(fingerprint):
     """
-    Record the current database hash and check time in the backup state file.
+    Note what the database said when it was last backed up, and when that was
+    checked, so that later checks can tell whether anything has changed.
     
-    Called after any successful backup (manual or automatic) so that
-    subsequent auto-backup checks see the current state as "already
-    backed up" and don't run redundant no-op backups.
-    
-    Checkpoints first (if db provided) so the hash reflects all WAL content.
+    Take the fingerprint BEFORE making the backup. Something saved while the
+    backup is being made may not be in it; this way it still counts as a
+    change next time.
     """
-    if db:
-        db.checkpoint()
-    current_hash = _get_db_hash()
     _write_backup_state({
-        'last_backup_hash': current_hash,
+        'last_backup_hash': fingerprint,
         'last_backup_check': datetime.now().isoformat()
     })
 
@@ -1124,19 +1147,14 @@ def check_and_run_auto_backup(db, backup_dir=None):
     if not backup_due:
         return None
     
-    # Backup is due - now check if data actually changed (hash comparison)
-    current_hash = _get_db_hash()
-    if current_hash is None:
+    # Backup is due - now check if anything actually changed
+    current = db_fingerprint()
+    if current is None:
         return None
     
-    last_hash = state.get('last_backup_hash')
-    
-    if current_hash == last_hash:
+    if current == state.get('last_backup_hash'):
         # No changes - just record that we checked
-        _write_backup_state({
-            'last_backup_hash': last_hash,
-            'last_backup_check': datetime.now().isoformat()
-        })
+        record_backup_state(current)
         return None
     
     # Data changed and backup is due - create backup
@@ -1152,18 +1170,9 @@ def check_and_run_auto_backup(db, backup_dir=None):
             custom_loc = db.get_setting('backup_location', '')
             cleanup_old_backups(retention, custom_loc if custom_loc else None)
         
-        # Checkpoint, then hash, so the stored hash matches what the next
-        # check will see. (Nothing is written to the database here: a write
-        # after the backup would make the data look changed again.)
-        record_backup_state(db)
-    else:
-        # create_backup found no file-level changes (e.g. a manual backup
-        # already captured this state). Record the current hash so we
-        # don't repeat this no-op check on every subsequent logout.
-        _write_backup_state({
-            'last_backup_hash': current_hash,
-            'last_backup_check': datetime.now().isoformat()
-        })
+    # Also when create_backup found no file-level changes (a manual backup had
+    # them already), so the check isn't repeated at every logout
+    record_backup_state(current)
     
     return result
 

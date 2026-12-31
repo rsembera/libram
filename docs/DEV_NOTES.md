@@ -138,7 +138,7 @@ SQLite WAL (Write-Ahead Logging) is enabled in `connect()`. This means recent wr
 **Key design decisions:**
 1. Triggered on logout (not login) — avoids backing up before user makes changes
 2. Calendar-based frequency: Daily = different calendar day, Weekly = 7+ days
-3. Change detection via SHA-256 hash comparison (not mtime)
+3. Change detection via `db_fingerprint()`: a SHA-256 of the tables' contents without `modified_at`, not of the file's bytes (since December 31, 2026) and not its mtime
 4. State stored in external JSON file (`data/.backup_state.json`), never in database
 
 **Critical fix (Feb 2026):** Must check frequency FIRST, then hash. The reverse order caused backups on every logout because reading DB settings could affect timing. Pattern matches Synesius.
@@ -149,12 +149,12 @@ if frequency == 'manual':
     return None
 if not backup_due:  # Check date/frequency
     return None
-if current_hash == last_hash:  # Then check hash
+if current == last:  # Then compare the contents
     return None
 # Now create backup
 ```
 
-**Hash recording:** After backup, checkpoint the DB, THEN hash and store, so the stored hash matches what we'll see next time. Nothing is written to the database after a backup (the old `last_auto_backup` setting was never read and made every backed-up database look changed again).
+**Recording it:** take the fingerprint BEFORE making the backup and store that one, so that something saved meanwhile still counts as a change. The hashes in the manifest are a different thing: those are of the bytes in the zips, and decide which files go in an incremental. `test_backup_only_when_changed.py` logs in and out to check all this.
 
 ---
 

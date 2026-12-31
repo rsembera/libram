@@ -732,7 +732,9 @@ class Database:
         return {key: stored.get(key, default) for key, default in defaults.items()}
     
     def set_setting(self, key: str, value: str) -> None:
-        """Set a setting value."""
+        """Set a setting value. One that is already so is left alone."""
+        if self.get_setting(key) == value:
+            return
         cursor = self.conn.cursor()
         now = int(time.time())
         

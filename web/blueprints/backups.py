@@ -73,11 +73,12 @@ def create_backup():
     backup_dir = backup.get_backup_dir(db)
     
     try:
+        fingerprint = backup.db_fingerprint()
         result = backup.create_backup(backup_dir, db)
         if result is None:
             # Even with no changes, record the check so auto-backup
-            # logic stays in sync with the current database hash
-            backup.record_backup_state(db)
+            # logic stays in sync with the current database
+            backup.record_backup_state(fingerprint)
             return jsonify({
                 'status': 'ok', 
                 'message': 'No changes since last backup',
@@ -85,7 +86,7 @@ def create_backup():
             })
         # Record state so logout's auto-backup check doesn't see this
         # freshly backed-up data as "changed" and run a redundant pass
-        backup.record_backup_state(db)
+        backup.record_backup_state(fingerprint)
         # Retention rides on a new backup, here as in the automatic path.
         _apply_retention(db)
         return jsonify({

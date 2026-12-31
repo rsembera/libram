@@ -3,6 +3,9 @@
 **Document Created:** February 16, 2026  
 **Related Issue:** EdgeCase WAL Checkpoint Backup Issue (December 2025)
 
+
+**Superseded on December 31, 2026:** the check for changes no longer hashes the file, so a checkpoint cannot affect it. See "Auto-Backup System" in DEV_NOTES.md. The rest is kept as history.
+
 ---
 
 ## Background

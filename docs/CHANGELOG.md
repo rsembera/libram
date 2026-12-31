@@ -19,6 +19,7 @@ The refresh of December 30, with real data put out of harm's way and a new form 
 - **Home remembers your place.** Coming back from a book, by the Back button or by a link, finds the page where you left it: the same book at the same height, the same years open, the same search.
 
 ### Fixes
+- **A backup is made only when something has changed.** The check was of the database file's bytes, so trying a colour and going back to the old one, or choosing the one already in use, moved a timestamp and made a backup. It now compares what the database says, without the timestamps, and something saved while a backup is being made still counts as a change next time.
 - In Safari, a cover seen large was at the left, in a ring round the whole window.
 - Settings did not show which of day, night or match device was chosen.
 - A second book type with the same name is refused without losing what was typed.
